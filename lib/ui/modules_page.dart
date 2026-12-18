@@ -52,9 +52,10 @@ class _ModulesPageState extends State<ModulesPage> with TickerProviderStateMixin
       final external = modules.where((m) => !m.core).toList();
       final sections = results[1] as List<ConfigSection>;
       final config = results[2] as Map<String, dynamic>;
-      if (_tabs == null || _tabs!.length != external.length) {
+      final tabCount = external.length + (sections.any((c) => c.module == null) ? 1 : 0);
+      if (_tabs == null || _tabs!.length != tabCount) {
         _tabs?.dispose();
-        _tabs = TabController(length: external.length, vsync: this);
+        _tabs = TabController(length: tabCount, vsync: this);
       }
       setState(() {
         _modules = external;
@@ -90,6 +91,7 @@ class _ModulesPageState extends State<ModulesPage> with TickerProviderStateMixin
     final s = widget.session;
     final modules = _modules ?? const <ModuleInfo>[];
     final sections = _sections ?? const <ConfigSection>[];
+    final coreSections = [for (final c in sections) if (c.module == null) c];
     final config = _config ?? const <String, dynamic>{};
     final banner = s.restartPending
         ? Padding(
@@ -131,13 +133,17 @@ class _ModulesPageState extends State<ModulesPage> with TickerProviderStateMixin
               unselectedLabelColor: t.muted,
               indicatorColor: t.leaf,
               dividerColor: t.line,
-              tabs: [for (final m in modules) Tab(text: m.name)],
+              tabs: [
+                if (coreSections.isNotEmpty) Tab(text: l.coreTab),
+                for (final m in modules) Tab(text: m.name),
+              ],
             ),
           ),
           Expanded(
             child: TabBarView(
               controller: _tabs,
               children: [
+                if (coreSections.isNotEmpty) _CoreTab(session: s, sections: coreSections, config: config),
                 for (final m in modules)
                   _ModuleTab(
                     session: s,
@@ -152,6 +158,53 @@ class _ModulesPageState extends State<ModulesPage> with TickerProviderStateMixin
             ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+class _CoreTab extends StatelessWidget {
+  const _CoreTab({required this.session, required this.sections, required this.config});
+
+  final AgentSession session;
+  final List<ConfigSection> sections;
+  final Map<String, dynamic> config;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final t = context.tokens;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(32, 16, 32, 32),
+      children: [
+        for (final c in sections)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(c.title, style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(width: 10),
+                    Text(c.section, style: context.mono),
+                  ],
+                ),
+                if ((c.description ?? '').isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(top: 2), child: Text(c.description!, style: TextStyle(color: t.muted))),
+                const SizedBox(height: 8),
+                _ModuleConfigForm(
+                  key: ValueKey('core-config:${c.section}'),
+                  session: session,
+                  section: c,
+                  value: config[c.section],
+                ),
+              ],
+            ),
+          ),
+        Text(l.envNote, style: TextStyle(fontSize: 12, color: t.muted)),
       ],
     );
   }
@@ -280,7 +333,7 @@ class _ModuleConfigFormState extends State<_ModuleConfigForm> {
         const SizedBox(height: 14),
         Align(
           alignment: Alignment.centerLeft,
-          child: FilledButton(onPressed: saving ? null : save, child: Text(l.save)),
+          child: FilledButton(key: ValueKey('save-section-${widget.section.section}'), onPressed: saving ? null : save, child: Text(l.save)),
         ),
       ],
     );

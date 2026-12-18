@@ -76,6 +76,7 @@ void main() {
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
     expect(app.page, AppPage.modules);
+    expect(find.text('Core'), findsOneWidget);
     expect(find.text('imap'), findsOneWidget);
     expect(find.text('database'), findsNothing);
 

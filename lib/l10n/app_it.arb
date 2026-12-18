@@ -182,5 +182,6 @@
   "versionLabel": "Versione",
   "instanceId": "Istanza",
   "ownerLabel": "Proprietario",
-  "modelLabel": "Modello"
+  "modelLabel": "Modello",
+  "coreTab": "Core"
 }

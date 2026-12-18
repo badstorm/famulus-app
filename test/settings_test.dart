@@ -62,16 +62,20 @@ void main() {
     expect(app.settings.notifications, isFalse);
   });
 
-  testWidgets('modules are tabs of external modules with their config; core modules and sections stay out', (tester) async {
+  testWidgets('modules page has a Core tab and a tab for each external module; the core module database stays out', (tester) async {
     await start(tester);
     app.go(AppPage.modules);
     await tester.pumpAndSettle();
+    expect(find.text('Core'), findsOneWidget);
     expect(find.text('imap'), findsOneWidget);
     expect(find.text('chat'), findsOneWidget);
     expect(find.text('database'), findsNothing);
-    expect(find.text('Workspaces folder'), findsNothing);
-    expect(find.text('Runs'), findsNothing);
-    expect(find.text('Identity'), findsNothing);
+    expect(find.text('Workspaces folder'), findsOneWidget);
+    expect(find.text('Identity'), findsOneWidget);
+    expect(find.text('Runs'), findsOneWidget);
+
+    await tester.tap(find.text('imap'));
+    await tester.pumpAndSettle();
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('IMAP host'), findsOneWidget);
 
@@ -83,9 +87,22 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Send a test message'), findsOneWidget);
   });
 
+  testWidgets('core config sections are edited in the Core tab', (tester) async {
+    await start(tester);
+    app.go(AppPage.modules);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '/data/workspaces'), '/srv/workspaces');
+    await tester.tap(find.byKey(const ValueKey('save-section-workspaces_dir')));
+    await tester.pumpAndSettle();
+    expect(anubi.saved['workspaces_dir'], '/srv/workspaces');
+    expect(find.text('Saved changes apply after a restart of Anubi.'), findsOneWidget);
+  });
+
   testWidgets('a module section is edited in its form and saved whole; a secret left alone stays masked', (tester) async {
     await start(tester);
     app.go(AppPage.modules);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('imap'));
     await tester.pumpAndSettle();
     expect(find.text('IMAP host'), findsOneWidget);
     expect(find.text('Saved on the agent: type to replace it'), findsOneWidget);

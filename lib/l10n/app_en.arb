@@ -380,5 +380,6 @@
   "versionLabel": "Version",
   "instanceId": "Instance",
   "ownerLabel": "Owner",
-  "modelLabel": "Model"
+  "modelLabel": "Model",
+  "coreTab": "Core"
 }
