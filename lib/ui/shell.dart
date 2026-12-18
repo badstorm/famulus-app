@@ -1,0 +1,300 @@
+// The window: the top bar with the agent menu, the sidebar of the agent in view, and its page.
+import 'package:material_ui/material_ui.dart';
+
+import '../app.dart';
+import '../brand/theme.dart';
+import '../state/app_state.dart';
+import '../state/agent.dart';
+import 'activity_page.dart';
+import 'add_famulus.dart';
+import 'common.dart';
+import 'home_page.dart';
+import 'lists_page.dart';
+import 'run_page.dart';
+import 'settings_page.dart';
+
+class Shell extends StatelessWidget {
+  const Shell({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final session = app.current;
+    if (!app.loaded) return const Scaffold(body: SizedBox.shrink());
+    if (session == null) return const Scaffold(body: Welcome());
+    return Scaffold(
+      body: Column(
+        children: [
+          TopBar(app: app, session: session),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Sidebar(app: app, session: session),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: session,
+                    builder: (context, _) => switch (app.page) {
+                      AppPage.home => HomePage(session: session),
+                      AppPage.activity => ActivityPage(session: session),
+                      AppPage.files => const FilesPage(),
+                      AppPage.workspaces => ListsPage(session: session, skills: false),
+                      AppPage.skills => ListsPage(session: session, skills: true),
+                      AppPage.settings => SettingsPage(session: session),
+                      AppPage.run => RunPage(key: ValueKey('${session.agent.id}:${app.runId}'), session: session, runId: app.runId!),
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class TopBar extends StatelessWidget {
+  const TopBar({super.key, required this.app, required this.session});
+
+  final AppState app;
+  final AgentSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l = context.l;
+    final elsewhere = app.pendingElsewhere;
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(color: t.panel, border: Border(bottom: BorderSide(color: t.line))),
+      child: Row(
+        children: [
+          const Text('famulus', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.3, fontSize: 15)),
+          const SizedBox(width: 14),
+          AgentMenu(app: app, session: session),
+          if (elsewhere > 0) ...[
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(border: Border.all(color: t.line), borderRadius: BorderRadius.circular(999)),
+              child: Text(l.toDecideElsewhere(elsewhere), style: const TextStyle(fontSize: 12)),
+            ),
+          ],
+          const Spacer(),
+          SizedBox(
+            width: 360,
+            child: TextField(
+              decoration: InputDecoration(
+                prefixIcon: Icon(Icons.search, size: 18, color: t.muted),
+                prefixIconConstraints: const BoxConstraints(minWidth: 34),
+                hintText: l.searchIn(session.agent.name),
+                fillColor: t.bg,
+              ),
+            ),
+          ),
+          const Spacer(),
+          const SizedBox(width: 120),
+        ],
+      ),
+    );
+  }
+}
+
+class AgentMenu extends StatelessWidget {
+  const AgentMenu({super.key, required this.app, required this.session});
+
+  final AppState app;
+  final AgentSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l = context.l;
+    return PopupMenuButton<String>(
+      tooltip: l.famuliMenu,
+      offset: const Offset(0, 40),
+      onSelected: (id) => id == '+' ? showAddFamulus(context) : app.select(id),
+      itemBuilder: (context) => [
+        for (final s in app.sessions)
+          PopupMenuItem<String>(
+            value: s.agent.id,
+            child: SizedBox(
+              width: 300,
+              child: Row(
+                children: [
+                  AgentInitial(name: s.agent.name, current: s == session),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.agent.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text([if (s.agent.owner != null) s.agent.owner!, s.agent.host].join(' · '),
+                            style: TextStyle(fontSize: 12, color: t.muted)),
+                      ],
+                    ),
+                  ),
+                  if (s.pendingCount > 0) Text(l.toDecideCount(s.pendingCount), style: TextStyle(fontSize: 12, color: t.muted)),
+                ],
+              ),
+            ),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: '+',
+          child: Row(children: [Icon(Icons.add, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.addFamulus)]),
+        ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(5, 4, 8, 4),
+        decoration: BoxDecoration(color: t.bg, border: Border.all(color: t.line), borderRadius: BorderRadius.circular(8)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AgentInitial(name: session.agent.name, current: true, size: 26),
+            const SizedBox(width: 8),
+            Text(session.agent.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            const SizedBox(width: 4),
+            Icon(Icons.expand_more, size: 18, color: t.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An agent is its initial on ink or paper; the one in view has a leaf-green ring.
+class AgentInitial extends StatelessWidget {
+  const AgentInitial({super.key, required this.name, this.current = false, this.size = 30});
+
+  final String name;
+  final bool current;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: t.panel2,
+        borderRadius: BorderRadius.circular(size / 4),
+        border: Border.all(color: current ? t.leaf : t.line, width: 2),
+      ),
+      child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+class Sidebar extends StatelessWidget {
+  const Sidebar({super.key, required this.app, required this.session});
+
+  final AppState app;
+  final AgentSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l = context.l;
+    final items = [
+      (AppPage.home, Icons.home_outlined, l.navHome),
+      (AppPage.activity, Icons.timeline, l.navActivity),
+      (AppPage.files, Icons.description_outlined, l.navFiles),
+      (AppPage.workspaces, Icons.folder_outlined, l.navWorkspaces),
+      (AppPage.skills, Icons.menu_book_outlined, l.navSkills),
+      (AppPage.settings, Icons.tune, l.navSettings),
+    ];
+    final status = session.status;
+    return Container(
+      width: 208,
+      padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+      decoration: BoxDecoration(color: t.panel, border: Border(right: BorderSide(color: t.line))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (page, icon, label) in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Material(
+                color: app.section == page ? t.selected : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => app.go(page),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 18, color: app.section == page ? t.text : t.muted),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(label,
+                              style: TextStyle(
+                                color: app.section == page ? t.text : t.muted,
+                                fontWeight: app.section == page ? FontWeight.w600 : FontWeight.w400,
+                              )),
+                        ),
+                        if (page == AppPage.home && session.pendingCount > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
+                            child: Text('${session.pendingCount}',
+                                style: TextStyle(color: t.bg, fontSize: 11, fontWeight: FontWeight.w700, height: 1.6)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          const Spacer(),
+          Divider(color: t.line),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(session.agent.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (session.agent.owner != null)
+                  Text(l.assistantOf(session.agent.owner!), style: TextStyle(fontSize: 12, color: t.muted)),
+                if (status != null) Text([status.version, ?status.model].join(' · '), style: context.mono),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class Welcome extends StatelessWidget {
+  const Welcome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('famulus', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5, fontSize: 28)),
+            const SizedBox(height: 18),
+            Text(l.welcomeTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(l.welcomeLede, style: TextStyle(color: context.tokens.muted)),
+            const SizedBox(height: 20),
+            FilledButton(onPressed: () => showAddFamulus(context), child: Text(l.addFamulus)),
+          ],
+        ),
+      ),
+    );
+  }
+}

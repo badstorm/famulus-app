@@ -1,0 +1,173 @@
+{
+  "@@locale": "en",
+  "appTitle": "Famulus",
+  "famuliMenu": "Your famuli",
+  "@famuliMenu": {
+    "description": "A famulus is one Famulus agent, known by its name; \"famuli\" is the Latin plural, kept in every language."
+  },
+  "addFamulus": "Add a famulus",
+  "toDecideElsewhere": "{count} to decide from another famulus",
+  "@toDecideElsewhere": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toDecideCount": "{count} to decide",
+  "@toDecideCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchIn": "Search {name}",
+  "@searchIn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "navHome": "Home",
+  "navActivity": "Activity",
+  "navFiles": "Files",
+  "navWorkspaces": "Workspaces",
+  "navSkills": "Skills",
+  "navSettings": "Settings",
+  "assistantOf": "assistant of {owner}",
+  "@assistantOf": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "stateConnecting": "connecting",
+  "stateOnline": "active",
+  "stateOffline": "unreachable",
+  "modulesAnswering": "{count, plural, =1{1 module answering} other{{count} modules answering}}",
+  "@modulesAnswering": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moduleProblem": "{module}: {message}",
+  "@moduleProblem": {
+    "placeholders": {
+      "module": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "moduleNotAnswering": "not answering",
+  "newTask": "New task",
+  "newTaskHint": "What should {name} do?",
+  "@newTaskHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "send": "Send",
+  "toDecide": "To decide",
+  "nothingToDecide": "Nothing to decide.",
+  "openRun": "Open the run",
+  "note": "Note (optional)",
+  "approve": "Approve",
+  "reject": "Reject",
+  "kindApproval": "Approval",
+  "kindQuestion": "Question",
+  "answerHint": "Your answer",
+  "running": "Running",
+  "agentFree": "The agent is free.",
+  "recentRuns": "Recent runs",
+  "noRuns": "No runs yet.",
+  "seeAll": "See all",
+  "statusQueued": "queued",
+  "statusRunning": "running",
+  "statusWaiting": "waiting for you",
+  "statusDone": "done",
+  "statusError": "failed",
+  "statusInterrupted": "interrupted",
+  "runTitle": "Run {id}",
+  "@runTitle": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "cameIn": "Came in",
+  "whatItDid": "What it did",
+  "decided": "Decided",
+  "noDecision": "No decision needed.",
+  "approvedBy": "approved by {owner}",
+  "@approvedBy": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectedBy": "rejected by {owner}",
+  "@rejectedBy": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingFor": "Waiting for {owner}",
+  "@waitingFor": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "noAnswerYet": "No answer yet.",
+  "back": "Back",
+  "filterAll": "All",
+  "filesLede": "The files the runs produced, newest first.",
+  "filesSoon": "The agent cannot list its files yet: they will appear here with Famulus 0.3.x.",
+  "workspacesLede": "The working folders: one per contact or topic.",
+  "skillsLede": "The instructions the agent follows.",
+  "emptyList": "Nothing here yet.",
+  "thisApp": "This app",
+  "thisAppLede": "They apply on this computer, to every famulus.",
+  "language": "Language",
+  "languageSystem": "Same as the system",
+  "theme": "Theme",
+  "themeSystem": "Same as the system",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "connectedFamuli": "Connected famuli",
+  "remove": "Remove",
+  "addFamulusLede": "The address of a Famulus agent and its owner's password. The password is used once, to get a token for this computer.",
+  "address": "Address",
+  "password": "Owner's password",
+  "add": "Add",
+  "cancel": "Cancel",
+  "errWrongPassword": "Wrong password.",
+  "errDefaultPassword": "The owner's password is still the default one: set it on the agent first (famulus owner password).",
+  "errUnreachable": "No Famulus agent answers at this address.",
+  "errAlreadyAdded": "{name} is already connected.",
+  "@errAlreadyAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "errTooMany": "Too many wrong attempts: try again later.",
+  "welcomeTitle": "Welcome to Famulus",
+  "welcomeLede": "Connect your first famulus: an agent on this computer or on a server."
+}
