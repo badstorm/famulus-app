@@ -225,4 +225,16 @@ void main() {
     expect(find.text('download-1.log'), findsNothing);
   });
 
+  testWidgets('a Markdown answer is rendered, not shown as raw markers', (tester) async {
+    await start(tester);
+    anubi.runs.insert(0, makeRun(4, 'Markdown answer', answer: '**Cosa ho fatto**\n\n1. Ricerca\n2. Download\n\n```\n/srv/storage/film.mp4\n```'));
+    await app.current!.refresh();
+    app.openRun(4);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('**Cosa ho fatto**', findRichText: true), findsNothing);
+    expect(find.textContaining('Cosa ho fatto', findRichText: true), findsWidgets);
+    expect(find.textContaining('Ricerca', findRichText: true), findsWidgets);
+    expect(find.textContaining('/srv/storage/film.mp4', findRichText: true), findsWidgets);
+  });
+
 }
