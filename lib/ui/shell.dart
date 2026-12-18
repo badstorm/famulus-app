@@ -182,6 +182,7 @@ class _TopBarState extends State<TopBar> {
                 onSelected: (choice) => app.go(switch (choice) {
                   'modules' => AppPage.modules,
                   'about' => AppPage.about,
+                  'logs' => AppPage.logs,
                   _ => AppPage.settings,
                 }),
                 itemBuilder: (context) => [
@@ -197,11 +198,16 @@ class _TopBarState extends State<TopBar> {
                     value: 'about',
                     child: Row(children: [Icon(Icons.info_outline, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsAbout)]),
                   ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem<String>(
+                    value: 'logs',
+                    child: Row(children: [Icon(Icons.terminal, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.navLogs)]),
+                  ),
                 ],
                 icon: Icon(
                   Icons.settings_outlined,
                   size: 21,
-                  color: const {AppPage.settings, AppPage.modules, AppPage.about}.contains(app.section) ? t.text : t.muted,
+                  color: const {AppPage.settings, AppPage.modules, AppPage.about, AppPage.logs}.contains(app.section) ? t.text : t.muted,
                 ),
               ),
             ],
@@ -325,8 +331,6 @@ class Sidebar extends StatelessWidget {
       (AppPage.files, Icons.description_outlined, l.navFiles),
       (AppPage.workspaces, Icons.folder_outlined, l.navWorkspaces),
       (AppPage.skills, Icons.menu_book_outlined, l.navSkills),
-      (AppPage.notifications, Icons.notifications_none, l.navNotifications),
-      (AppPage.logs, Icons.terminal, l.navLogs),
       (AppPage.consultations, Icons.cloud_outlined, l.navConsultations),
     ];
     final status = session.status;
