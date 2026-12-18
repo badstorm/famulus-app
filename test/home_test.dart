@@ -2,6 +2,7 @@ import 'package:famulus_app/api/models.dart';
 import 'package:famulus_app/app.dart';
 import 'package:famulus_app/state/app_state.dart';
 import 'package:famulus_app/state/storage.dart';
+import 'package:famulus_app/ui/compose.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -88,11 +89,78 @@ void main() {
     await start(tester);
     await tester.tap(find.widgetWithText(OutlinedButton, 'New task'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'What should Anubi do?'), 'Check the unanswered emails');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Send'));
+    await tester.enterText(find.descendant(of: find.byType(ComposeBox), matching: find.byType(TextField)), 'Check the unanswered emails');
+    await tester.tap(find.widgetWithText(FilledButton, 'Send'));
     await tester.pumpAndSettle();
     expect(anubi.tasks, ['Check the unanswered emails']);
     expect(find.text('CAME IN'), findsOneWidget);
     expect(find.text('Check the unanswered emails'), findsWidgets);
+  });
+
+  testWidgets('a finished run takes a follow-up, which opens the run that continues it', (tester) async {
+    await start(tester);
+    app.openRun(2);
+    await tester.pumpAndSettle();
+    expect(find.text('FOLLOW UP'), findsOneWidget);
+    await tester.enterText(find.descendant(of: find.byType(ComposeBox), matching: find.byType(TextField)), 'Now times 24');
+    await tester.tap(find.widgetWithText(FilledButton, 'Send'));
+    await tester.pumpAndSettle();
+    expect(anubi.followUps, [(2, 'Now times 24')]);
+    expect(app.runId, isNot(2));
+    expect(find.text('Continues run 2'), findsOneWidget);
+  });
+
+  testWidgets('a running run can be stopped and takes no follow-up yet', (tester) async {
+    await start(tester);
+    app.openRun(3);
+    await tester.pumpAndSettle();
+    expect(find.text('You can follow up when the run has finished.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Stop'));
+    await tester.pumpAndSettle();
+    expect(anubi.cancelled, [3]);
+  });
+
+  testWidgets('the files page lists the files the runs wrote', (tester) async {
+    await start(tester);
+    anubi.files.add(RecentFile(
+      file: WorkspaceFile(path: 'request-1/report.pdf', name: 'report.pdf', size: 2048, modifiedAt: DateTime.now()),
+      runId: 2,
+      runTitle: 'What is 17 times 23?',
+      workspace: const Workspace(id: 3, key: 'chat', name: 'chat'),
+    ));
+    app.go(AppPage.files);
+    await tester.pumpAndSettle();
+    expect(find.text('report.pdf'), findsOneWidget);
+    expect(find.textContaining('request-1 · run 2'), findsOneWidget);
+    await tester.tap(find.text('report.pdf'));
+    await tester.pumpAndSettle();
+    expect(app.runId, 2);
+  });
+
+  testWidgets('a workspace opens on its folders', (tester) async {
+    await start(tester);
+    anubi.folders[''] = const [WorkspaceFile(path: 'notes', name: 'notes', size: 0, dir: true), WorkspaceFile(path: 'NOTES.md', name: 'NOTES.md', size: 10)];
+    anubi.folders['notes'] = const [WorkspaceFile(path: 'notes/today.md', name: 'today.md', size: 5)];
+    app.go(AppPage.workspaces);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('badstorm-developer'));
+    await tester.pumpAndSettle();
+    expect(find.text('NOTES.md'), findsOneWidget);
+    await tester.tap(find.text('notes'));
+    await tester.pumpAndSettle();
+    expect(find.text('today.md'), findsOneWidget);
+    await tester.tap(find.text('Workspaces').last);
+    await tester.pumpAndSettle();
+    expect(find.text('today.md'), findsNothing);
+  });
+
+  testWidgets('the search in the top bar shows the matching runs', (tester) async {
+    await start(tester);
+    await tester.enterText(find.byType(TextField).first, '17 times');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(app.page, AppPage.activity);
+    expect(find.text('What is 17 times 23?'), findsOneWidget);
+    expect(find.text('Summary of the week'), findsNothing);
   });
 }

@@ -27,8 +27,22 @@ void main() {
           '${requests.length} · workspaces: ${workspaces.length} · skills: ${skills.length}');
       if (runs.isNotEmpty) {
         final events = await api.runEvents(runs.first.id);
+        final run = await api.run(runs.first.id);
         // ignore: avoid_print
-        print('run ${runs.first.id} "${runs.first.headline}" ${runs.first.status.name}, ${events.length} events');
+        print('run ${run.id} "${run.headline}" ${run.status.name}, ${events.length} events, wrote ${run.written.length} files '
+            '(summary: ${runs.first.writtenCount}), ${run.children.length} follow-ups');
+      }
+      final files = await api.recentFiles(limit: 5);
+      // ignore: avoid_print
+      print('recent files: ${files.map((f) => '${f.workspace.name}/${f.file.path}').join(', ')}');
+      if (workspaces.isNotEmpty) {
+        final top = await api.folder(workspaces.first.id, '');
+        // ignore: avoid_print
+        print('${workspaces.first.name}: ${top.map((e) => e.dir ? '${e.name}/' : e.name).join(', ')}');
+      }
+      if (files.isNotEmpty) {
+        final bytes = await api.download(files.first.workspace.id, files.first.file.path);
+        expect(bytes.length, files.first.file.size);
       }
       // The event stream opens; nothing may happen in two seconds, which is fine.
       final sub = api.events().listen((_) {});

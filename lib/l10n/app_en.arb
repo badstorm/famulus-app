@@ -137,7 +137,6 @@
   "back": "Back",
   "filterAll": "All",
   "filesLede": "The files the runs produced, newest first.",
-  "filesSoon": "The agent cannot list its files yet: they will appear here with Famulus 0.3.x.",
   "workspacesLede": "The working folders: one per contact or topic.",
   "skillsLede": "The instructions the agent follows.",
   "emptyList": "Nothing here yet.",
@@ -192,5 +191,84 @@
       }
     }
   },
-  "adding": "Connecting…"
+  "adding": "Connecting…",
+  "attach": "Attach",
+  "tooHeavy": "Too heavy: the agent takes {size} of files at most with one message.",
+  "@tooHeavy": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "savedAs": "Saved: {path}",
+  "@savedAs": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "open": "Open",
+  "download": "Download",
+  "wrote": "Wrote",
+  "filesCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "followUp": "Follow up",
+  "followUpHint": "Ask {name} to change or continue this (Ctrl+Enter sends)",
+  "@followUpHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "followUpWaits": "You can follow up when the run has finished.",
+  "continuedIn": "Continued in",
+  "continues": "Continues run {id}",
+  "@continues": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "stop": "Stop",
+  "writing": "Writing…",
+  "recentFiles": "Recent files",
+  "noFiles": "No files written yet.",
+  "loadMore": "Load more",
+  "searching": "Runs matching “{query}”",
+  "@searching": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "clearSearch": "Clear",
+  "fromRun": "run {id}",
+  "@fromRun": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyFolder": "This folder is empty.",
+  "allWorkspaces": "Workspaces",
+  "newTaskHintLong": "What should {name} do? Attach files if it needs them (Ctrl+Enter sends)",
+  "@newTaskHintLong": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

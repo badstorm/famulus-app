@@ -38,9 +38,9 @@ class Shell extends StatelessWidget {
                     builder: (context, _) => switch (app.page) {
                       AppPage.home => HomePage(session: session),
                       AppPage.activity => ActivityPage(session: session),
-                      AppPage.files => const FilesPage(),
-                      AppPage.workspaces => ListsPage(session: session, skills: false),
-                      AppPage.skills => ListsPage(session: session, skills: true),
+                      AppPage.files => FilesPage(key: ValueKey('files:${session.agent.id}'), session: session),
+                      AppPage.workspaces => WorkspacesPage(key: ValueKey('workspaces:${session.agent.id}'), session: session),
+                      AppPage.skills => SkillsPage(session: session),
                       AppPage.settings => SettingsPage(session: session),
                       AppPage.run => RunPage(key: ValueKey('${session.agent.id}:${app.runId}'), session: session, runId: app.runId!),
                     },
@@ -55,14 +55,36 @@ class Shell extends StatelessWidget {
   }
 }
 
-class TopBar extends StatelessWidget {
+class TopBar extends StatefulWidget {
   const TopBar({super.key, required this.app, required this.session});
 
   final AppState app;
   final AgentSession session;
 
   @override
+  State<TopBar> createState() => _TopBarState();
+}
+
+class _TopBarState extends State<TopBar> {
+  final search = TextEditingController();
+
+  @override
+  void didUpdateWidget(TopBar old) {
+    super.didUpdateWidget(old);
+    // Leaving the search (another page, another famulus) empties the field.
+    if (widget.app.query.isEmpty && search.text.isNotEmpty) search.clear();
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final app = widget.app;
+    final session = widget.session;
     final t = context.tokens;
     final l = context.l;
     final elsewhere = app.pendingElsewhere;
@@ -89,6 +111,9 @@ class TopBar extends StatelessWidget {
             width: 360,
             height: 34,
             child: TextField(
+              controller: search,
+              onSubmitted: app.search,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 prefixIcon: Icon(Icons.search, size: 18, color: t.muted),

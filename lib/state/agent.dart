@@ -39,6 +39,22 @@ class Agent {
 
 enum Connection { connecting, online, offline }
 
+/// What a running run is doing now, from the live events: the text it writes and the tools it calls.
+class LiveRun extends ChangeNotifier {
+  String text = '';
+  final List<String> tools = [];
+
+  void _add(String delta) {
+    text += delta;
+    notifyListeners();
+  }
+
+  void _tool(String name) {
+    tools.add(name);
+    notifyListeners();
+  }
+}
+
 class AgentSession extends ChangeNotifier {
   AgentSession(this.agent, this.api, {this.retryMax = const Duration(seconds: 30)});
 
@@ -54,6 +70,14 @@ class AgentSession extends ChangeNotifier {
 
   /// The agent's name and owner changed on the agent (the identity section): the app saves them.
   void Function(Agent agent)? onIdentity;
+
+  /// A live event, as it comes: for notifications.
+  void Function(AgentSession session, String name, Map<String, dynamic> data)? onEvent;
+
+  /// Older runs are loaded on request (the activity's "more"); false once the first run is reached.
+  bool hasOlder = true;
+
+  final Map<int, LiveRun> _live = {};
 
   StreamSubscription<dynamic>? _events;
   Timer? _retry;
@@ -75,7 +99,8 @@ class AgentSession extends ChangeNotifier {
 
   Future<void> refresh() async {
     try {
-      final results = await Future.wait([api.status(), api.runs(limit: 50), api.requests()]);
+      // As many runs as are shown, so a refresh does not drop the older pages.
+      final results = await Future.wait([api.status(), api.runs(limit: max(50, min(runs.length, 500))), api.requests()]);
       if (_disposed) return;
       status = results[0] as AgentStatus;
       runs = results[1] as List<Run>;
@@ -102,7 +127,18 @@ class AgentSession extends ChangeNotifier {
     _events = api.events().listen(
       (event) {
         _failures = 0;
-        if (event.name == 'run.text' || event.name == 'run.tool') return;
+        final data = event.json ?? const <String, dynamic>{};
+        onEvent?.call(this, event.name, data);
+        final runId = (data['runId'] as num?)?.toInt();
+        if (event.name == 'run.text' && runId != null) {
+          live(runId)._add('${data['delta'] ?? ''}');
+          return;
+        }
+        if (event.name == 'run.tool') {
+          if (runId != null && data['phase'] == 'start') live(runId)._tool('${data['name'] ?? ''}');
+          return;
+        }
+        if (event.name == 'run.finished' && data['run'] is Map) _live.remove(((data['run'] as Map)['id'] as num?)?.toInt())?.dispose();
         _refreshSoon?.cancel();
         _refreshSoon = Timer(const Duration(milliseconds: 300), refresh);
       },
@@ -134,10 +170,34 @@ class AgentSession extends ChangeNotifier {
     await refresh();
   }
 
-  Future<int> startTask(String prompt) async {
-    final id = await api.startRun(prompt);
+  /// What a run does now; empty until its live events come.
+  LiveRun live(int runId) => _live.putIfAbsent(runId, LiveRun.new);
+
+  Future<int> startTask(String prompt, {List<Attachment> attachments = const []}) async {
+    final id = await api.startRun(prompt, attachments: attachments);
     await refresh();
     return id;
+  }
+
+  Future<int> followUp(int runId, String prompt, {List<Attachment> attachments = const []}) async {
+    final id = await api.followUp(runId, prompt, attachments: attachments);
+    await refresh();
+    return id;
+  }
+
+  Future<void> cancel(int runId) async {
+    await api.cancelRun(runId);
+    await refresh();
+  }
+
+  /// The next page of older runs.
+  Future<void> loadOlder() async {
+    if (runs.isEmpty) return;
+    final older = await api.runs(limit: 50, before: runs.last.id);
+    if (_disposed) return;
+    hasOlder = older.length == 50;
+    runs = [...runs, ...older];
+    notifyListeners();
   }
 
   @override
@@ -146,6 +206,9 @@ class AgentSession extends ChangeNotifier {
     _events?.cancel();
     _retry?.cancel();
     _refreshSoon?.cancel();
+    for (final l in _live.values) {
+      l.dispose();
+    }
     api.close();
     super.dispose();
   }

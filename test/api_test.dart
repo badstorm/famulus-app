@@ -97,6 +97,70 @@ void main() {
       expect(reqs.single.runId, 1);
     });
 
+    test('runs come as summary rows; an agent without them gets the full runs', () async {
+      final summary = api((_) => {
+            'runs': [
+              {'id': 7, 'status': 'done', 'origin': 'chat', 'originLabel': 'Talk', 'request': 'Make the report', 'answer': 'Done.',
+               'written': 2, 'workspace': {'id': 4, 'key': 'chat:x', 'name': 'x'}, 'createdAt': '2026-12-18T13:13:00.000Z',
+               'decision': {'action': 'Send', 'approved': true, 'status': 'answered'}},
+            ],
+          });
+      final rows = await summary.runs(limit: 10, before: 50);
+      expect(sent.single.url.queryParameters, {'limit': '10', 'before': '50', 'view': 'summary'});
+      expect(rows.single.prompt, 'Make the report');
+      expect(rows.single.writtenCount, 2);
+      expect(rows.single.originName, 'Talk');
+      expect(rows.single.workspaceId, 4);
+      expect(rows.single.decision!.approved, isTrue);
+
+      sent = [];
+      final old = HttpAgentApi('http://agent.test', 'fam_x', client: MockClient((req) async {
+        sent.add(req);
+        if (req.url.queryParameters['view'] == 'summary') return http.Response('{"error":"unknown view"}', 400);
+        return http.Response(jsonEncode({'runs': []}), 200);
+      }));
+      await old.runs();
+      await old.runs();
+      expect([for (final r in sent) r.url.queryParameters['view']], ['summary', null, null]);
+    });
+
+    test('a run lists the files it wrote and the runs that continue it', () async {
+      final r = await api((_) => {
+            'id': 7, 'status': 'done', 'origin': 'api', 'prompt': 'p', 'answer': 'a', 'createdAt': '2026-12-18T13:13:00.000Z',
+            'workspace': {'id': 4, 'key': 'api:tasks', 'name': 'tasks'},
+            'children': [{'id': 9, 'status': 'running', 'createdAt': '2026-12-18T14:00:00.000Z'}],
+            'written': [{'path': 'request-1/report.pdf', 'name': 'report.pdf', 'size': 2048, 'modifiedAt': '2026-12-18T13:20:00.000Z'}],
+          }).run(7);
+      expect(r.children.single.id, 9);
+      expect(r.children.single.status, RunStatus.running);
+      expect(r.written.single.folder, 'request-1');
+      expect(r.writtenCount, 1);
+      expect(r.finished, isTrue);
+    });
+
+    test('a follow-up and a task carry their files in base64', () async {
+      final a = api((_) => {'id': 12}, code: 201);
+      final id = await a.followUp(7, 'more formal', attachments: const [Attachment(name: 'logo.png', bytes: [1, 2, 3], mimeType: 'image/png')]);
+      expect(id, 12);
+      expect(sent.single.url.path, '/api/v1/runs/7/follow-up');
+      expect(jsonDecode(sent.single.body), {
+        'prompt': 'more formal',
+        'attachments': [{'name': 'logo.png', 'data': 'AQID', 'mimeType': 'image/png'}],
+      });
+      await a.startRun('hello');
+      expect(jsonDecode(sent.last.body), {'workspace': 'app:tasks', 'prompt': 'hello'});
+    });
+
+    test('a download asks for the path with each part encoded', () async {
+      sent = [];
+      final a = HttpAgentApi('http://agent.test', 'fam_x', client: MockClient((req) async {
+        sent.add(req);
+        return http.Response.bytes([1, 2], 200);
+      }));
+      expect(await a.download(4, 'request 1/r&d.pdf'), [1, 2]);
+      expect(sent.single.url.toString(), 'http://agent.test/api/v1/workspaces/4/files/request%201/r%26d.pdf');
+    });
+
     test('an answer posts the chosen values and the note', () async {
       final a = api((_) => {'answered': 4});
       await a.answer(4, const [OwnerAnswer(id: 'decision', values: ['approve'], text: ' ok ')]);
