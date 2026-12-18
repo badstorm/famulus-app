@@ -161,12 +161,12 @@ class _RunPageState extends State<RunPage> {
                           ],
                         ),
                       ),
-                    if (r.written.isNotEmpty)
+                    if (r.visibleWritten.isNotEmpty)
                       _Part(
                         label: l.wrote,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [for (final f in r.written) _FileLine(session: widget.session, run: r, file: f)],
+                          children: [for (final f in r.visibleWritten) _FileLine(session: widget.session, run: r, file: f)],
                         ),
                       ),
                     _Part(label: l.decided, shaded: true, last: true, child: Text(_decided(context, r))),
