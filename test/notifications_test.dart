@@ -89,18 +89,19 @@ void main() {
     expect(find.text('Downloader'), findsOneWidget);
   });
 
-  testWidgets('tapping a notification in the dropdown marks it read and opens its run', (tester) async {
+  testWidgets('tapping a notification in the dropdown opens the notifications page', (tester) async {
     await start(tester);
     await tester.tap(find.byKey(const Key('notifications-bell')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Downloading episode 1/2'));
     await tester.pumpAndSettle();
+    expect(app.page, AppPage.notifications);
+    expect(app.current!.unread, 1, reason: 'opening the page does not mark it read');
+
+    await tester.tap(find.text('Downloading episode 1/2'));
+    await tester.pumpAndSettle();
     expect(anubi.notifications.firstWhere((n) => n.id == 2).unread, isFalse);
     expect(app.current!.unread, 0);
-    expect(app.page, AppPage.home, reason: 'no run to open: the menu simply closes');
-
-    await tester.tap(find.byKey(const Key('notifications-bell')));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Order 42 imported'));
     await tester.pumpAndSettle();
     expect(app.page, AppPage.run);
