@@ -49,8 +49,15 @@ abstract class AgentApi {
   /// The owner writes about a finished run; the id of the child run that continues it.
   Future<int> followUp(int runId, String prompt, {List<Attachment> attachments = const []});
   Future<void> cancelRun(int runId);
+  /// Finished runs matching the core's full-text search, as summary rows.
+  Future<List<Run>> searchRuns(String query, {int limit = 20});
   Future<List<Workspace>> workspaces();
   Future<List<NamedItem>> skills();
+
+  /// One skill's SKILL.md content; saving with a new name creates it.
+  Future<String> skill(String name);
+  Future<void> saveSkill(String name, String content);
+  Future<void> deleteSkill(String name);
 
   /// The files the latest runs wrote, newest first; [before] is the last one's time, for the next page.
   Future<List<RecentFile>> recentFiles({int limit = 30, DateTime? before});
@@ -72,7 +79,13 @@ abstract class AgentApi {
   /// Writes one section, validated by the agent; it applies after a restart.
   Future<void> saveSection(String section, Object? value);
   Future<void> restart();
+  Future<List<DeviceToken>> tokens();
+  Future<void> changePassword({required String current, required String password});
   Future<void> revokeToken(int id);
+
+  /// The last lines of the agent's log, and the recent cloud consultations.
+  Future<List<String>> logs({int lines = 200});
+  Future<List<Consultation>> consultations({int limit = 50});
 
   /// The agent's live events; the stream ends when the connection drops.
   Stream<ServerEvent> events();
@@ -308,6 +321,23 @@ class HttpAgentApi implements AgentApi {
       .toList();
 
   @override
+  Future<String> skill(String name) async => '${(await _get('/skills/${Uri.encodeComponent(name)}'))['content'] ?? ''}';
+
+  @override
+  Future<void> saveSkill(String name, String content) async {
+    await _send(() => _http.put(_uri('/skills/${Uri.encodeComponent(name)}'), headers: _headers, body: jsonEncode({'content': content})));
+  }
+
+  @override
+  Future<void> deleteSkill(String name) async {
+    await _send(() => _http.delete(_uri('/skills/${Uri.encodeComponent(name)}'), headers: {'authorization': 'Bearer $token'}));
+  }
+
+  @override
+  Future<List<Run>> searchRuns(String query, {int limit = 20}) async =>
+      _list(await _get('/runs/search', {'q': query, 'limit': '$limit'}), 'runs').map(Run.fromJson).toList();
+
+  @override
   Future<List<ModuleInfo>> modules() async => _list(await _get('/modules'), 'modules').map(ModuleInfo.fromJson).toList();
 
   @override
@@ -333,9 +363,28 @@ class HttpAgentApi implements AgentApi {
   }
 
   @override
+  Future<List<DeviceToken>> tokens() async => _list(await _get('/tokens'), 'tokens').map(DeviceToken.fromJson).toList();
+
+  @override
+  Future<void> changePassword({required String current, required String password}) async {
+    await _send(() => _http.put(_uri('/owner/password'), headers: _headers,
+        body: jsonEncode({'current_password': current, 'new_password': password})));
+  }
+
+  @override
   Future<void> revokeToken(int id) async {
     await _send(() => _http.delete(_uri('/tokens/$id'), headers: {'authorization': 'Bearer $token'}));
   }
+
+  @override
+  Future<List<String>> logs({int lines = 200}) async {
+    final body = await _get('/logs', {'lines': '$lines'});
+    return [for (final line in (body['lines'] as List? ?? const [])) '$line'];
+  }
+
+  @override
+  Future<List<Consultation>> consultations({int limit = 50}) async =>
+      _list(await _get('/consultations', {'limit': '$limit'}), 'consultations').map(Consultation.fromJson).toList();
 
   // Cancelling an open event stream closes its connection: waiting for the response to end would wait forever.
   @override

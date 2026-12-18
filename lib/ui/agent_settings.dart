@@ -22,8 +22,15 @@ class AgentSettings extends StatefulWidget {
 class _AgentSettingsState extends State<AgentSettings> {
   late Future<List<ModuleInfo>> modules;
   late Future<(List<ConfigSection>, Map<String, dynamic>)> config;
+  List<DeviceToken>? deviceList;
+  String? devicesError;
+  bool devicesLoading = true;
   ConfigSection? editing;
   bool restarting = false;
+  final currentPassword = TextEditingController();
+  final newPassword = TextEditingController();
+  bool changingPassword = false;
+  String? passwordError;
 
   @override
   void initState() {
@@ -31,10 +38,78 @@ class _AgentSettingsState extends State<AgentSettings> {
     load();
   }
 
+  @override
+  void dispose() {
+    currentPassword.dispose();
+    newPassword.dispose();
+    super.dispose();
+  }
+
   void load() {
     final api = widget.session.api;
     modules = api.modules();
     config = Future.wait([api.configSchema(), api.config()]).then((r) => (r[0] as List<ConfigSection>, r[1] as Map<String, dynamic>));
+    loadDevices();
+  }
+
+  Future<void> loadDevices() async {
+    devicesLoading = true;
+    devicesError = null;
+    try {
+      final got = await widget.session.api.tokens();
+      if (!mounted) return;
+      setState(() {
+        deviceList = got;
+        devicesLoading = false;
+      });
+    } catch (exc) {
+      if (!mounted) return;
+      setState(() {
+        devicesError = '$exc';
+        devicesLoading = false;
+      });
+    }
+  }
+
+  Future<void> changePassword() async {
+    final current = currentPassword.text;
+    final next = newPassword.text;
+    if (current.isEmpty || next.isEmpty) {
+      setState(() => passwordError = context.l.ownerPasswordLede);
+      return;
+    }
+    setState(() {
+      changingPassword = true;
+      passwordError = null;
+    });
+    try {
+      await widget.session.api.changePassword(current: current, password: next);
+      if (!mounted) return;
+      currentPassword.clear();
+      newPassword.clear();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l.passwordChanged)));
+    } catch (exc) {
+      if (mounted) setState(() => passwordError = '$exc');
+    } finally {
+      if (mounted) setState(() => changingPassword = false);
+    }
+  }
+
+  Future<void> revoke(DeviceToken token) async {
+    final before = deviceList;
+    setState(() {
+      deviceList = [
+        for (final t in before ?? const <DeviceToken>[]) t.id == token.id ? t.copyWith(revokedAt: DateTime.now()) : t,
+      ];
+    });
+    try {
+      await widget.session.api.revokeToken(token.id);
+    } catch (exc) {
+      if (mounted) {
+        setState(() => deviceList = before);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$exc')));
+      }
+    }
   }
 
   Future<void> restart() async {
@@ -100,6 +175,8 @@ class _AgentSettingsState extends State<AgentSettings> {
           const SizedBox(height: 28),
           SectionLabel(l.configuration),
           Text(l.configurationLede, style: TextStyle(fontSize: 13, color: t.muted)),
+          const SizedBox(height: 2),
+          Text(l.envNote, style: TextStyle(fontSize: 12, color: t.muted)),
           const SizedBox(height: 6),
           FutureBuilder(
             future: config,
@@ -119,6 +196,90 @@ class _AgentSettingsState extends State<AgentSettings> {
                 ],
               );
             },
+          ),
+          const SizedBox(height: 28),
+          SectionLabel(l.devices),
+          Text(l.devicesLede, style: TextStyle(fontSize: 13, color: t.muted)),
+          const SizedBox(height: 6),
+          if (devicesLoading)
+            const LoadingNote()
+          else if (devicesError != null)
+            ErrorNote(devicesError!, onRetry: loadDevices)
+          else if ((deviceList ?? const <DeviceToken>[]).isEmpty)
+            EmptyNote(l.noDevices)
+          else
+            Column(
+              children: [
+                for (final token in deviceList!)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                [token.device, if (token.id == s.agent.tokenId) l.thisDevice].join(' · '),
+                                style: const TextStyle(fontWeight: FontWeight.w500),
+                              ),
+                              Text(
+                                [
+                                  l.deviceCreated(timeLabel(context, token.createdAt)),
+                                  if (token.revokedAt != null)
+                                    l.deviceRevoked(timeLabel(context, token.revokedAt!))
+                                  else if (token.lastUsedAt != null)
+                                    l.deviceLastUsed(timeLabel(context, token.lastUsedAt!))
+                                  else
+                                    l.deviceNeverUsed,
+                                ].join(' · '),
+                                style: TextStyle(fontSize: 12, color: t.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (token.active && token.id != s.agent.tokenId)
+                          LinkButton(l.revoke, onPressed: () => revoke(token)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 28),
+          SectionLabel(l.ownerPassword),
+          Text(l.ownerPasswordLede, style: TextStyle(fontSize: 13, color: t.muted)),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('current-password'),
+                  controller: currentPassword,
+                  obscureText: true,
+                  decoration: InputDecoration(labelText: l.currentPassword),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const Key('new-password'),
+                  controller: newPassword,
+                  obscureText: true,
+                  decoration: InputDecoration(labelText: l.newPassword),
+                ),
+                if (passwordError != null) Padding(padding: const EdgeInsets.only(top: 8), child: ErrorNote(passwordError!)),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton(
+                    key: const Key('change-password'),
+                    onPressed: changingPassword ? null : changePassword,
+                    child: Text(l.changePassword),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ],

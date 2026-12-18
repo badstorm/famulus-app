@@ -214,6 +214,77 @@ void main() {
       expect(calls, 1, reason: 'an older agent is asked only once');
     });
 
+    test('tokens, password change, logs and consultations', () async {
+      final a = api((req) {
+        if (req.url.path.endsWith('/tokens')) {
+          return {
+            'tokens': [
+              {'id': 2, 'device': 'spx', 'createdAt': '2026-12-18T13:00:00.000Z', 'lastUsedAt': '2026-12-18T13:10:00.000Z', 'revokedAt': null},
+              {'id': 1, 'device': 'old phone', 'createdAt': '2026-12-18T12:00:00.000Z', 'lastUsedAt': null, 'revokedAt': '2026-12-18T12:30:00.000Z'},
+            ],
+          };
+        }
+        if (req.url.path.endsWith('/owner/password')) return {'changed': true};
+        if (req.url.path.endsWith('/logs')) return {'lines': ['info: started', 'info: done']};
+        if (req.url.path.endsWith('/consultations')) {
+          return {
+            'consultations': [
+              {'id': 1, 'source': 'tool', 'status': 'answered', 'question': 'How?', 'answer': 'Like this', 'reasons': null, 'createdAt': '2026-12-18T13:00:00.000Z'},
+            ],
+          };
+        }
+        return {};
+      });
+      final tokens = await a.tokens();
+      expect(tokens.map((t) => t.device), ['spx', 'old phone']);
+      expect(tokens.first.active, isTrue);
+      expect(tokens.first.lastUsedAt, isNotNull);
+      expect(tokens.last.active, isFalse);
+
+      await a.changePassword(current: 'old password', password: 'a new long password');
+      expect(sent.last.url.path, '/api/v1/owner/password');
+      expect(jsonDecode(sent.last.body), {'current_password': 'old password', 'new_password': 'a new long password'});
+
+      expect(await a.logs(lines: 50), ['info: started', 'info: done']);
+      expect(sent.last.url.queryParameters['lines'], '50');
+      final consults = await a.consultations(limit: 10);
+      expect(consults.single.question, 'How?');
+      expect(consults.single.answer, 'Like this');
+      expect(sent.last.url.queryParameters['limit'], '10');
+    });
+
+    test('skills content, save and delete; runs search', () async {
+      final a = api((req) {
+        if (req.url.path.endsWith('/runs/search')) {
+          return {
+            'runs': [
+              {'id': 9, 'status': 'done', 'origin': 'api', 'originLabel': 'App', 'title': 'Old zebra report', 'request': 'find the zebra', 'answer': '', 'workspace': {'id': 1, 'key': 'api:tasks', 'name': 'tasks'}, 'createdAt': '2026-12-18T13:00:00.000Z'},
+            ],
+          };
+        }
+        if (req.url.path.endsWith('/skills/email-reply')) {
+          if (req.method == 'GET') return {'name': 'email-reply', 'content': '---\ndescription: Reply\n---\n'};
+          if (req.method == 'DELETE') return {'deleted': 'email-reply'};
+          return {'saved': 'email-reply'};
+        }
+        return {};
+      });
+      expect(await a.skill('email-reply'), '---\ndescription: Reply\n---\n');
+      await a.saveSkill('quotes', '---\ndescription: Quotes\n---\n\nUse the list.\n');
+      expect(sent.last.method, 'PUT');
+      expect(sent.last.url.path, '/api/v1/skills/quotes');
+      expect(jsonDecode(sent.last.body), {'content': '---\ndescription: Quotes\n---\n\nUse the list.\n'});
+      await a.deleteSkill('email-reply');
+      expect(sent.last.method, 'DELETE');
+      expect(sent.last.url.path, '/api/v1/skills/email-reply');
+
+      final found = await a.searchRuns('zebra', limit: 10);
+      expect(sent.last.url.path, '/api/v1/runs/search');
+      expect(sent.last.url.queryParameters, {'q': 'zebra', 'limit': '10'});
+      expect(found.single.id, 9);
+      expect(found.single.headline, 'Old zebra report');
+    });
+
     test("an error carries the agent's message and status", () async {
       final a = api((_) => {'error': 'a valid device token is needed'}, code: 401);
       await expectLater(a.status(), throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)));

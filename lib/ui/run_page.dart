@@ -24,6 +24,7 @@ class RunPage extends StatefulWidget {
 class _RunPageState extends State<RunPage> {
   Run? run;
   List<RunEvent> events = const [];
+  List<AppNotification> notifications = const [];
   String? error;
   List<Run>? _seen;
   bool stopping = false;
@@ -48,12 +49,13 @@ class _RunPageState extends State<RunPage> {
     _seen = widget.session.runs;
     try {
       final api = widget.session.api;
-      final results = await Future.wait([api.run(widget.runId), api.runEvents(widget.runId)]);
+      final results = await Future.wait([api.run(widget.runId), api.runEvents(widget.runId), api.notifications(runId: widget.runId)]);
       if (!mounted) return;
       final r = results[0] as Run;
       setState(() {
         run = r;
         events = results[1] as List<RunEvent>;
+        notifications = (results[2] as NotificationFeed).items;
         error = null;
         if (r.active) _liveMark = widget.session.live(r.id).tools.length;
       });
@@ -80,6 +82,9 @@ class _RunPageState extends State<RunPage> {
     final l = context.l;
     final r = run;
     final open = widget.session.requests.where((q) => q.open && q.runId == widget.runId).toList();
+    final live = widget.session.notifications.where((n) => n.runId == widget.runId);
+    final updates = (<int, AppNotification>{for (final n in [...notifications, ...live]) n.id: n}).values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(32, 18, 32, 32),
       child: ConstrainedBox(
@@ -134,6 +139,27 @@ class _RunPageState extends State<RunPage> {
                             )
                           : _Did(run: r, events: events),
                     ),
+                    if (updates.isNotEmpty)
+                      _Part(
+                        label: l.updates,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final n in updates)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SizedBox(width: 82, child: Text(timeLabel(context, n.createdAt), style: context.mono)),
+                                    const SizedBox(width: 8),
+                                    Expanded(child: SelectableText(n.text)),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     if (r.written.isNotEmpty)
                       _Part(
                         label: l.wrote,

@@ -14,17 +14,31 @@ class FakeAgent {
     List<Run>? runs,
     List<OwnerRequest>? requests,
     List<AppNotification>? notifications,
+    List<DeviceToken>? tokens,
+    List<Consultation>? consultations,
+    List<String>? logLines,
+    Map<String, String>? skillFiles,
   })  : runs = runs ?? [],
         requests = requests ?? [],
-        notifications = notifications ?? [];
+        notifications = notifications ?? [],
+        tokens = tokens ?? [],
+        consultations = consultations ?? [],
+        logLines = logLines ?? [],
+        skillFiles = skillFiles ?? {
+          'email-reply': '---\nname: email-reply\ndescription: How to answer emails\n---\n\nAnswer briefly.\n'
+        };
 
   final String id;
   final String name;
   final String owner;
-  final String password;
+  String password;
   final List<Run> runs;
   final List<OwnerRequest> requests;
   final List<AppNotification> notifications;
+  final List<DeviceToken> tokens;
+  final List<Consultation> consultations;
+  final List<String> logLines;
+  final Map<String, String> skillFiles;
   final List<(int, List<OwnerAnswer>?)> answers = [];
   final List<String> tasks = [];
   final List<List<Attachment>> sent = [];
@@ -37,6 +51,7 @@ class FakeAgent {
   int restarts = 0;
   Map<String, dynamic> config = {
     'identity': {'name': 'Anubi', 'owner': 'BadStorm'},
+    'workspaces_dir': '/data/workspaces',
     'mail': {'host': 'imap.example.com', 'user': 'developer@badstorm.xyz', 'password': '***', 'ignore_senders': ['noreply@example.com']},
     'runs': {'max_parallel': 1},
   };
@@ -160,7 +175,35 @@ class FakeApi implements AgentApi {
   Future<List<int>> download(int workspaceId, String path) async => const [104, 105];
 
   @override
-  Future<List<NamedItem>> skills() async => const [NamedItem('email-reply', 'How to answer emails')];
+  Future<List<NamedItem>> skills() async => [
+        for (final MapEntry(key: name, value: content) in agent.skillFiles.entries)
+          NamedItem(name, RegExp(r'^description:\s*(.+)$', multiLine: true).firstMatch(content)?.group(1)?.trim() ?? ''),
+      ];
+
+  @override
+  Future<String> skill(String name) async => agent.skillFiles[name] ?? (throw const ApiException(404, 'skill not found'));
+
+  @override
+  Future<void> saveSkill(String name, String content) async {
+    if (!RegExp(r'^---\s*\n[\s\S]*?\bdescription:', multiLine: true).hasMatch(content)) {
+      throw const ApiException(400, 'a skill starts with a front matter that has a description');
+    }
+    agent.skillFiles[name] = content;
+  }
+
+  @override
+  Future<void> deleteSkill(String name) async {
+    if (agent.skillFiles.remove(name) == null) throw const ApiException(404, 'skill not found');
+  }
+
+  @override
+  Future<List<Run>> searchRuns(String query, {int limit = 20}) async {
+    final q = query.toLowerCase();
+    return agent.runs
+        .where((r) => r.status == RunStatus.done && '${r.headline}\n${r.prompt}\n${r.answer}\n${r.workspaceName}'.toLowerCase().contains(q))
+        .take(limit)
+        .toList();
+  }
 
   @override
   Future<List<ModuleInfo>> modules() async => [
@@ -197,6 +240,12 @@ class FakeApi implements AgentApi {
 
   @override
   Future<List<ConfigSection>> configSchema() async => [
+        ConfigSection.fromJson({
+          'section': 'workspaces_dir',
+          'title': 'Workspaces folder',
+          'description': 'Where the workspaces folders go.',
+          'schema': {'type': 'string', 'title': 'Folder'},
+        }),
         ConfigSection.fromJson({
           'section': 'identity',
           'title': 'Identity',
@@ -256,7 +305,28 @@ class FakeApi implements AgentApi {
   Future<void> restart() async => agent.restarts++;
 
   @override
-  Future<void> revokeToken(int id) async => agent.revoked.add(id);
+  Future<List<DeviceToken>> tokens() async => List.of(agent.tokens);
+
+  @override
+  Future<void> changePassword({required String current, required String password}) async {
+    if (current != agent.password) throw const ApiException(401, 'wrong password');
+    if (password.length < 12) throw const ApiException(400, 'the password needs at least 12 characters');
+    agent.password = password;
+  }
+
+  @override
+  Future<void> revokeToken(int id) async {
+    agent.revoked.add(id);
+    final i = agent.tokens.indexWhere((t) => t.id == id);
+    if (i >= 0 && agent.tokens[i].active) agent.tokens[i] = agent.tokens[i].copyWith(revokedAt: DateTime.now());
+  }
+
+  @override
+  Future<List<String>> logs({int lines = 200}) async =>
+      agent.logLines.length > lines ? agent.logLines.sublist(agent.logLines.length - lines) : List.of(agent.logLines);
+
+  @override
+  Future<List<Consultation>> consultations({int limit = 50}) async => agent.consultations.take(limit).toList();
 
   @override
   Stream<ServerEvent> events() => agent.events.stream;
@@ -302,4 +372,24 @@ AppNotification makeNotification(int id, String text, {String source = 'odoo', i
       runId: runId,
       createdAt: DateTime.now(),
       readAt: read ? DateTime.now() : null,
+    );
+
+DeviceToken makeToken(int id, String device, {bool revoked = false}) => DeviceToken(
+      id: id,
+      device: device,
+      createdAt: DateTime.now(),
+      lastUsedAt: null,
+      revokedAt: revoked ? DateTime.now() : null,
+    );
+
+Consultation makeConsultation(int id, String question,
+        {String source = 'tool', String status = 'answered', String? answer, String? reasons}) =>
+    Consultation(
+      id: id,
+      createdAt: DateTime.now(),
+      source: source,
+      status: status,
+      question: question,
+      answer: answer,
+      reasons: reasons,
     );
