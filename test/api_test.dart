@@ -214,6 +214,20 @@ void main() {
       expect(calls, 1, reason: 'an older agent is asked only once');
     });
 
+
+    test('config returns the section values, not the envelope', () async {
+      final values = await api((_) => {
+            'path': '/data/config.yaml',
+            'config': {
+              'downloader': {'srv_root': '/srv/storage', 'quality': 720},
+              'ai': {'openai_base_url': 'https://models.example/v1'},
+            },
+          }).config();
+      expect(values['downloader'], {'srv_root': '/srv/storage', 'quality': 720});
+      expect(values['ai'], {'openai_base_url': 'https://models.example/v1'});
+      expect(values.containsKey('path'), isFalse);
+    });
+
     test('tokens, password change, logs and consultations', () async {
       final a = api((req) {
         if (req.url.path.endsWith('/tokens')) {

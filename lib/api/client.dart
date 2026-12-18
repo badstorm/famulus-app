@@ -350,7 +350,11 @@ class HttpAgentApi implements AgentApi {
   Future<List<ConfigSection>> configSchema() async => _list(await _get('/config/schema'), 'sections').map(ConfigSection.fromJson).toList();
 
   @override
-  Future<Map<String, dynamic>> config() => _get('/config');
+  Future<Map<String, dynamic>> config() async {
+    final body = await _get('/config');
+    final values = body['config'];
+    return values is Map ? Map<String, dynamic>.from(values) : const <String, dynamic>{};
+  }
 
   @override
   Future<void> saveSection(String section, Object? value) async {
