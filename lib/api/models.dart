@@ -98,7 +98,7 @@ class Run {
   factory Run.fromJson(Map<String, dynamic> j) {
     final ws = j['workspace'] is Map ? j['workspace'] as Map : const {};
     final written = j['written'] is List
-        ? [for (final f in j['written'] as List) WorkspaceFile.fromJson(f as Map<String, dynamic>)]
+        ? [for (final f in j['written'] as List) WorkspaceFile.fromJson(f as Map<String, dynamic>)].where((f) => !f.isLog).toList()
         : const <WorkspaceFile>[];
     return Run(
       id: (j['id'] as num).toInt(),
@@ -145,6 +145,9 @@ class Run {
   /// How many files it wrote; [written] lists them on the run's own page.
   final int writtenCount;
   final List<WorkspaceFile> written;
+
+  /// The files worth showing to the owner: log files are scratch output, not results.
+  List<WorkspaceFile> get visibleWritten => [for (final f in written) if (!f.isLog) f];
 
   /// The runs that continue it: follow-ups, answers after a restart.
   final List<({int id, RunStatus status, DateTime createdAt})> children;
@@ -457,6 +460,9 @@ class WorkspaceFile {
 
   /// The folder it is in, relative to the workspace ('' at the top).
   String get folder => path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';
+
+  /// A log is scratch output the agent leaves behind, not something to show the owner.
+  bool get isLog => !dir && path.toLowerCase().endsWith('.log');
 }
 
 /// A file a run wrote, with its run and workspace (`GET /files/recent`).

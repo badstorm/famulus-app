@@ -10,6 +10,7 @@ import 'common.dart';
 import 'compose.dart';
 import 'decision_card.dart';
 import 'download.dart';
+import 'markdown.dart';
 
 class RunPage extends StatefulWidget {
   const RunPage({super.key, required this.session, required this.runId});
@@ -160,12 +161,12 @@ class _RunPageState extends State<RunPage> {
                           ],
                         ),
                       ),
-                    if (r.written.isNotEmpty)
+                    if (r.visibleWritten.isNotEmpty)
                       _Part(
                         label: l.wrote,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [for (final f in r.written) _FileLine(session: widget.session, run: r, file: f)],
+                          children: [for (final f in r.visibleWritten) _FileLine(session: widget.session, run: r, file: f)],
                         ),
                       ),
                     _Part(label: l.decided, shaded: true, last: true, child: Text(_decided(context, r))),
@@ -287,11 +288,11 @@ class _Did extends StatelessWidget {
             ),
           ),
         if (answer.isNotEmpty)
-          SelectableText(answer)
+          FamulusMarkdown(answer)
         else if (writing.isNotEmpty) ...[
           Text(l.writing.toUpperCase(), style: context.label),
           const SizedBox(height: 4),
-          SelectableText(writing),
+          FamulusMarkdown(writing),
         ] else
           Text(l.noAnswerYet, style: TextStyle(color: t.muted)),
       ],

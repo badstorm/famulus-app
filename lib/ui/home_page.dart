@@ -142,7 +142,7 @@ class _RecentFilesState extends State<_RecentFiles> {
 
   void load() {
     _seen = widget.session.runs;
-    files = widget.session.api.recentFiles(limit: 5);
+    files = widget.session.api.recentFiles(limit: 30).then((all) => all.where((f) => !f.file.isLog).take(5).toList());
   }
 
   @override

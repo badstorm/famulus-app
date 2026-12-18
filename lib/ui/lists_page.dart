@@ -41,7 +41,7 @@ class _FilesPageState extends State<FilesPage> {
       if (!mounted) return;
       setState(() {
         if (!next) files.clear();
-        files.addAll(got);
+        files.addAll(got.where((f) => !f.file.isLog));
         more = got.length == page;
       });
     } catch (exc) {
@@ -175,7 +175,7 @@ class _WorkspacesPageState extends State<WorkspacesPage> {
     return FutureBuilder<List<WorkspaceFile>>(
       future: entries,
       builder: (context, snap) {
-        final items = [...?snap.data]..sort((a, b) => a.dir == b.dir ? a.name.toLowerCase().compareTo(b.name.toLowerCase()) : (a.dir ? -1 : 1));
+        final items = [...?snap.data?.where((f) => !f.isLog)]..sort((a, b) => a.dir == b.dir ? a.name.toLowerCase().compareTo(b.name.toLowerCase()) : (a.dir ? -1 : 1));
         return ListView(
           padding: const EdgeInsets.fromLTRB(32, 22, 32, 32),
           children: [
