@@ -387,5 +387,7 @@
   "windowRestore": "Restore",
   "windowClose": "Close"
 ,
-  "notificationsSeeAll": "See all notifications"
+  "notificationsSeeAll": "See all notifications",
+  "trayShow": "Show Famulus",
+  "trayQuit": "Quit"
 }

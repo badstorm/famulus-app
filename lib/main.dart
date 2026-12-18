@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/widgets.dart';
-import 'package:window_manager/window_manager.dart';
+
+import 'desktop.dart';
+import 'l10n/app_localizations.dart';
 
 import 'api/client.dart';
 import 'app.dart';
@@ -11,7 +11,7 @@ import 'state/storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  _useCustomTitleBar();
+  await DesktopLifecycle.startWindow();
   final state = AppState(
     storage: await FileStorage.standard(),
     secrets: const SecureSecrets(),
@@ -22,15 +22,7 @@ Future<void> main() async {
   AppLifecycleListener(onStateChange: (s) => state.focused = s == AppLifecycleState.resumed);
   runApp(FamulusApp(state: state));
   await state.load();
-}
-
-// Linux and Windows draw their own title bar in the app's top bar; macOS keeps its own.
-void _useCustomTitleBar() {
-  if (Platform.isMacOS) return;
-  try {
-    final window = WindowManager.instance.getCurrent();
-    if (window == null) return;
-    window.titleBarStyle = TitleBarStyle.hidden;
-    window.isWindowControlButtonsVisible = false;
-  } catch (_) {}
+  final language = state.settings.locale?.languageCode ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  final l = await AppLocalizations.delegate.load(Locale(language == 'it' ? 'it' : 'en'));
+  await DesktopLifecycle.startTray(appName: 'Famulus', showLabel: l.trayShow, quitLabel: l.trayQuit);
 }
