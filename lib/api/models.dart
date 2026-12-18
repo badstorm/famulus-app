@@ -306,6 +306,71 @@ class NotificationFeed {
   final int unread;
 }
 
+/// A device token of the agent (`GET /tokens`).
+class DeviceToken {
+  const DeviceToken({required this.id, required this.device, required this.createdAt, this.lastUsedAt, this.revokedAt});
+
+  factory DeviceToken.fromJson(Map<String, dynamic> j) => DeviceToken(
+        id: (j['id'] as num).toInt(),
+        device: _str(j['device']),
+        createdAt: _date(j['createdAt']) ?? DateTime.now(),
+        lastUsedAt: _date(j['lastUsedAt']),
+        revokedAt: _date(j['revokedAt']),
+      );
+
+  final int id;
+  final String device;
+  final DateTime createdAt;
+  final DateTime? lastUsedAt;
+  final DateTime? revokedAt;
+
+  bool get active => revokedAt == null;
+
+  DeviceToken copyWith({DateTime? revokedAt}) =>
+      DeviceToken(id: id, device: device, createdAt: createdAt, lastUsedAt: lastUsedAt, revokedAt: revokedAt ?? this.revokedAt);
+}
+
+/// One cloud consultation, allowed or refused (`GET /consultations`).
+class Consultation {
+  const Consultation({
+    required this.id,
+    required this.createdAt,
+    required this.source,
+    required this.status,
+    required this.question,
+    this.session,
+    this.reasons,
+    this.answer,
+    this.model,
+  });
+
+  factory Consultation.fromJson(Map<String, dynamic> j) => Consultation(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        createdAt: _date(j['createdAt']) ?? DateTime.now(),
+        source: _str(j['source']),
+        session: j['session'] as String?,
+        status: _str(j['status']),
+        question: _str(j['question']),
+        reasons: j['reasons'] == null ? null : '${j['reasons']}',
+        answer: j['answer'] as String?,
+        model: j['model'] as String?,
+      );
+
+  final int id;
+  final DateTime createdAt;
+
+  /// tool (asked by the agent) or escalation (the session stalled).
+  final String source;
+  final String? session;
+
+  /// answered, blocked, limited, paused or error.
+  final String status;
+  final String question;
+  final String? reasons;
+  final String? answer;
+  final String? model;
+}
+
 /// An answer to one question: the chosen option values and free text.
 class OwnerAnswer {
   const OwnerAnswer({required this.id, this.values = const [], this.text});

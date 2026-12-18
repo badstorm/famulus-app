@@ -7,6 +7,7 @@ import '../brand/theme.dart';
 import '../state/app_state.dart';
 import '../state/agent.dart';
 import 'activity_page.dart';
+import 'agent_pages.dart';
 import 'add_famulus.dart';
 import 'common.dart';
 import 'home_page.dart';
@@ -44,6 +45,8 @@ class Shell extends StatelessWidget {
                       AppPage.skills => SkillsPage(session: session),
                       AppPage.settings => SettingsPage(session: session),
                       AppPage.notifications => NotificationsPage(session: session),
+                      AppPage.logs => LogsPage(session: session),
+                      AppPage.consultations => ConsultationsPage(session: session),
                       AppPage.run => RunPage(key: ValueKey('${session.agent.id}:${app.runId}'), session: session, runId: app.runId!),
                     },
                   ),
@@ -268,6 +271,8 @@ class Sidebar extends StatelessWidget {
       (AppPage.skills, Icons.menu_book_outlined, l.navSkills),
       (AppPage.settings, Icons.tune, l.navSettings),
       (AppPage.notifications, Icons.notifications_none, l.navNotifications),
+      (AppPage.logs, Icons.terminal, l.navLogs),
+      (AppPage.consultations, Icons.cloud_outlined, l.navConsultations),
     ];
     final status = session.status;
     return Container(

@@ -217,31 +217,225 @@ class _WorkspacesPageState extends State<WorkspacesPage> {
       Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text('/', style: TextStyle(color: context.tokens.muted)));
 }
 
-class SkillsPage extends StatelessWidget {
+class SkillsPage extends StatefulWidget {
   const SkillsPage({super.key, required this.session});
 
   final AgentSession session;
 
   @override
+  State<SkillsPage> createState() => _SkillsPageState();
+}
+
+class _SkillsPageState extends State<SkillsPage> {
+  final nameController = TextEditingController();
+  final contentController = TextEditingController();
+  List<NamedItem>? items;
+  String? error;
+  bool loading = true;
+  bool loadingContent = false;
+  bool saving = false;
+  String? editing;
+  String? editorError;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    contentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final got = await widget.session.api.skills();
+      if (!mounted) return;
+      setState(() {
+        items = got;
+        loading = false;
+      });
+    } catch (exc) {
+      if (mounted) {
+        setState(() {
+          error = '$exc';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> open(NamedItem item) async {
+    nameController.text = item.name;
+    contentController.clear();
+    setState(() {
+      editing = item.name;
+      loadingContent = true;
+      editorError = null;
+    });
+    try {
+      final text = await widget.session.api.skill(item.name);
+      if (!mounted) return;
+      contentController.text = text;
+      setState(() => loadingContent = false);
+    } catch (exc) {
+      if (mounted) {
+        setState(() {
+          loadingContent = false;
+          editorError = '$exc';
+        });
+      }
+    }
+  }
+
+  void create() {
+    nameController.clear();
+    contentController.text = '---\nname: \ndescription: \n---\n\n';
+    setState(() {
+      editing = '';
+      loadingContent = false;
+      editorError = null;
+    });
+  }
+
+  Future<void> save() async {
+    final name = nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => editorError = context.l.skillName);
+      return;
+    }
+    setState(() {
+      saving = true;
+      editorError = null;
+    });
+    try {
+      await widget.session.api.saveSkill(name, contentController.text);
+      if (!mounted) return;
+      setState(() {
+        editing = null;
+        saving = false;
+      });
+      await load();
+    } catch (exc) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          editorError = '$exc';
+        });
+      }
+    }
+  }
+
+  Future<void> remove() async {
+    final name = nameController.text.trim();
+    setState(() {
+      saving = true;
+      editorError = null;
+    });
+    try {
+      await widget.session.api.deleteSkill(name);
+      if (!mounted) return;
+      setState(() {
+        editing = null;
+        saving = false;
+      });
+      await load();
+    } catch (exc) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          editorError = '$exc';
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = context.l;
-    return FutureBuilder<List<NamedItem>>(
-      key: ValueKey('${session.agent.id}:skills'),
-      future: session.api.skills(),
-      builder: (context, snap) {
-        final items = snap.data ?? const <NamedItem>[];
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(32, 22, 32, 32),
+    final t = context.tokens;
+    final current = editing;
+    if (current != null) {
+      final creating = current.isEmpty;
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(32, 22, 32, 32),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: saving ? null : () => setState(() => editing = null),
+              icon: const Icon(Icons.arrow_back, size: 16),
+              label: Text(l.navSkills),
+            ),
+          ),
+          const SizedBox(height: 4),
+          PageTitle(creating ? l.newSkill : current, lede: l.skillsLede),
+          const SizedBox(height: 14),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('skill-name'),
+                  controller: nameController,
+                  enabled: creating,
+                  decoration: InputDecoration(labelText: l.skillName),
+                ),
+                const SizedBox(height: 12),
+                if (loadingContent)
+                  const LoadingNote()
+                else
+                  TextField(
+                    key: const Key('skill-content'),
+                    controller: contentController,
+                    minLines: 12,
+                    maxLines: 24,
+                    style: context.mono.copyWith(fontSize: 13, color: t.text),
+                    decoration: InputDecoration(labelText: l.skillContent, alignLabelWithHint: true),
+                  ),
+                if (editorError != null) Padding(padding: const EdgeInsets.only(top: 10), child: ErrorNote(editorError!)),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    FilledButton(onPressed: saving || loadingContent ? null : save, child: Text(l.save)),
+                    if (!creating) ...[
+                      const SizedBox(width: 8),
+                      TextButton(onPressed: saving || loadingContent ? null : remove, child: Text(l.delete)),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    final list = items ?? const <NamedItem>[];
+    return ListView(
+      key: ValueKey('${widget.session.agent.id}:skills'),
+      padding: const EdgeInsets.fromLTRB(32, 22, 32, 32),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            PageTitle(l.navSkills, lede: l.skillsLede),
-            const SizedBox(height: 14),
-            if (snap.connectionState != ConnectionState.done) const LoadingNote(),
-            if (snap.hasError) ErrorNote('${snap.error}'),
-            if (snap.connectionState == ConnectionState.done && !snap.hasError && items.isEmpty) EmptyNote(l.emptyList),
-            for (final item in items) ItemRow(name: item.name, description: item.description),
+            Expanded(child: PageTitle(l.navSkills, lede: l.skillsLede)),
+            OutlinedButton(onPressed: create, child: Text(l.newSkill)),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: 14),
+        if (loading) const LoadingNote(),
+        if (error != null) ErrorNote(error!, onRetry: load),
+        if (!loading && error == null && list.isEmpty) EmptyNote(l.emptyList),
+        for (final item in list) ItemRow(name: item.name, description: item.description, onTap: () => open(item)),
+      ],
     );
   }
 }

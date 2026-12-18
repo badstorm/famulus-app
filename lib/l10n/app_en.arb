@@ -313,5 +313,58 @@
   "coreSection": "core",
   "noNotifications": "No notifications yet.",
   "markAllRead": "Mark all read",
-  "sourceAgent": "Agent"
+  "sourceAgent": "Agent",
+  "navLogs": "Log",
+  "navConsultations": "Cloud consults",
+  "logsLede": "The last lines of the agent's log.",
+  "noLogs": "No log lines.",
+  "refresh": "Refresh",
+  "consultationsLede": "The questions the agent sent to the cloud model, allowed or refused.",
+  "noConsultations": "No cloud consults yet.",
+  "consultQuestion": "Question",
+  "consultAnswer": "Answer",
+  "consultWhy": "Why",
+  "noResults": "No runs match.",
+  "updates": "Updates",
+  "newSkill": "New skill",
+  "skillName": "Skill name",
+  "skillContent": "Skill content",
+  "delete": "Delete",
+  "ownerPassword": "Owner password",
+  "ownerPasswordLede": "The password used to connect new devices. At least 12 characters.",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "changePassword": "Change password",
+  "passwordChanged": "Password changed.",
+  "devices": "Devices",
+  "devicesLede": "The device tokens that can use this agent. Revoking one disconnects that device.",
+  "thisDevice": "this device",
+  "noDevices": "No devices.",
+  "deviceCreated": "created {when}",
+  "@deviceCreated": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceLastUsed": "last used {when}",
+  "@deviceLastUsed": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceNeverUsed": "never used",
+  "deviceRevoked": "revoked {when}",
+  "@deviceRevoked": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "revoke": "Revoke",
+  "envNote": "Values set with environment variables on the agent are not shown here and take precedence over the file."
 }

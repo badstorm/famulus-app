@@ -8,11 +8,12 @@ The design is in [issue #1](https://github.com/duckpage/famulus-app/issues/1). T
 
 - **Famuli.** Each famulus is one Famulus agent, known by its name (the `identity.name` it signs with). The app connects to several. The menu in the top bar shows the name of the one in view and picks another; the whole app shows that one. Next to the menu, a count of the decisions waiting in the other famuli.
 - **Home.** To decide (approvals and questions, answered in place), the runs in progress, the recent runs, and the agent's state on one line.
-- **A run's page.** What came in, what the agent did, who decided.
-- **Activity.** Every run, filtered by origin.
-- **Workspaces, Skills.** Lists.
+- **A run's page.** What came in, what the agent did, the updates it sent for it, the files it wrote, who decided, and a follow-up.
+- **Activity.** Every run, filtered by origin; the search asks the agent's core beyond the runs already loaded.
+- **Workspaces, Files, Skills.** Folders and downloads; skills are read, edited, created and deleted from the app.
+- **Logs, Cloud consults.** The agent's log and the questions it sent to the cloud model, allowed or refused.
 - **Notifications.** Updates from the agent and its modules, live and in a list, with an unread count; a notification tied to a run opens it. In the background they also become system notifications, where a click opens the run (or the list).
-- **Settings.** This app's language and theme; the connected famuli.
+- **Settings.** This app's language and theme; the connected famuli; each famulus's modules and actions, its config file one section at a time (from the schemas the agent declares, restart included), its device tokens, and its owner password.
 
 Adding a famulus asks for its address and the owner's password. The password is used once, to get a device token (`POST /api/v1/auth/token`), and the token is kept in the OS secure store: Keychain, Credential Manager or libsecret. The agent's instance key identifies a famulus, so the same famulus cannot be added twice.
 
