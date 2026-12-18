@@ -168,5 +168,19 @@
   "deviceNeverUsed": "mai usato",
   "deviceRevoked": "revocato {when}",
   "revoke": "Revoca",
-  "envNote": "I valori impostati con variabili d'ambiente sull'agente non sono mostrati qui e hanno la precedenza sul file."
+  "envNote": "I valori impostati con variabili d'ambiente sull'agente non sono mostrati qui e hanno la precedenza sul file.",
+  "settingsGeneral": "Generali",
+  "settingsModules": "Moduli",
+  "settingsAbout": "Informazioni",
+  "generalLede": "Le preferenze di questa app e la password dell'owner.",
+  "server": "Server",
+  "installedModules": "Moduli installati",
+  "installedModulesLede": "I moduli esterni installati su questo famulus.",
+  "noModules": "Nessun modulo.",
+  "noModuleConfig": "Questo modulo non ha configurazione.",
+  "nameLabel": "Nome",
+  "versionLabel": "Versione",
+  "instanceId": "Istanza",
+  "ownerLabel": "Proprietario",
+  "modelLabel": "Modello"
 }

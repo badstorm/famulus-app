@@ -34,8 +34,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final app = AppScope.of(context);
     final l = context.l;
     final s = widget.session;
+    final settings = app.settings;
     return ListView(
       padding: const EdgeInsets.fromLTRB(32, 22, 32, 32),
       children: [
@@ -45,6 +47,28 @@ class _NotificationsPageState extends State<NotificationsPage> {
             Expanded(child: PageTitle(l.navNotifications, lede: l.notificationsPageLede)),
             if (s.unread > 0) LinkButton(l.markAllRead, onPressed: busy ? () {} : readAll),
           ],
+        ),
+        const SizedBox(height: 14),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.notifications, style: Theme.of(context).textTheme.titleSmall),
+                    Text(l.notificationsLede, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              Switch(
+                key: const Key('notifications'),
+                value: settings.notifications,
+                onChanged: (v) => app.setSettings(settings.copyWith(notifications: v)),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         if (s.notifications.isEmpty) EmptyNote(l.noNotifications),

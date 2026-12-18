@@ -208,6 +208,12 @@ class FakeApi implements AgentApi {
   @override
   Future<List<ModuleInfo>> modules() async => [
         ModuleInfo.fromJson({
+          'name': 'database',
+          'description': 'The SQLite database',
+          'loaded': true,
+          'health': {'state': 'ok'},
+        }),
+        ModuleInfo.fromJson({
           'name': 'imap',
           'description': 'Reads the mailbox',
           'loaded': true,

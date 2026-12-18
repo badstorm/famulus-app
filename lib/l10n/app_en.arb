@@ -366,5 +366,19 @@
     }
   },
   "revoke": "Revoke",
-  "envNote": "Values set with environment variables on the agent are not shown here and take precedence over the file."
+  "envNote": "Values set with environment variables on the agent are not shown here and take precedence over the file.",
+  "settingsGeneral": "General",
+  "settingsModules": "Modules",
+  "settingsAbout": "About",
+  "generalLede": "This app's preferences and the owner's password.",
+  "server": "Server",
+  "installedModules": "Installed modules",
+  "installedModulesLede": "The external modules installed on this famulus.",
+  "noModules": "No modules.",
+  "noModuleConfig": "This module has no configuration.",
+  "nameLabel": "Name",
+  "versionLabel": "Version",
+  "instanceId": "Instance",
+  "ownerLabel": "Owner",
+  "modelLabel": "Model"
 }

@@ -64,19 +64,39 @@ void main() {
     expect(find.textContaining('wrong password'), findsOneWidget);
   });
 
-  testWidgets('workspaces_dir is edited as a single text section', (tester) async {
+  testWidgets('the gear menu opens General, Modules and About; About lists the server and external modules', (tester) async {
     await start(tester);
-    app.go(AppPage.settings);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Impostazioni'), findsNothing);
+    await tester.tap(find.byKey(const Key('settings-menu')));
     await tester.pumpAndSettle();
-    final scroll = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('Workspaces folder'), 300, scrollable: scroll);
-    await tester.tap(find.text('Workspaces folder'));
+    expect(find.text('General'), findsOneWidget);
+    expect(find.text('Modules'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
+    await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '/data/workspaces'), '/srv/workspaces');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    expect(app.page, AppPage.modules);
+    expect(find.text('imap'), findsOneWidget);
+    expect(find.text('database'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('settings-menu')));
     await tester.pumpAndSettle();
-    expect(anubi.saved['workspaces_dir'], '/srv/workspaces');
-    expect(find.text('Saved changes apply after a restart of Anubi.'), findsOneWidget);
+    await tester.tap(find.text('About'));
+    await tester.pumpAndSettle();
+    expect(app.page, AppPage.about);
+    expect(find.text('INSTALLED MODULES'), findsOneWidget);
+    expect(find.text('imap'), findsOneWidget);
+    expect(find.text('chat'), findsOneWidget);
+    expect(find.text('database'), findsNothing);
+    expect(find.text('Anubi'), findsWidgets);
+    expect(find.text('0.3.0'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('settings-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('General'));
+    await tester.pumpAndSettle();
+    expect(app.page, AppPage.settings);
+    expect(find.text('Language'), findsOneWidget);
   });
 
   testWidgets('skills are read, edited, created and deleted', (tester) async {

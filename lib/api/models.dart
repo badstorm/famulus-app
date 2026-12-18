@@ -518,6 +518,9 @@ class ModuleInfo {
   final ModuleHealth health;
   final String? configSection;
   final List<ModuleAction> actions;
+
+  /// Part of the core itself (the database), not a module the owner installs and configures.
+  bool get core => name == 'database';
 }
 
 class ModuleAction {
