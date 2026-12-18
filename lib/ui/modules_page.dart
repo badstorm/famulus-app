@@ -332,7 +332,7 @@ class _ModuleConfigFormState extends State<_ModuleConfigForm> {
       children: [
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: SchemaField(schema: widget.section.schema, value: value, onChanged: (update) => setState(() => value = update(value))),
+          child: SchemaField(schema: _fieldSchema(widget.section), value: value, onChanged: (update) => setState(() => value = update(value))),
         ),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: ErrorNote(error!)),
         const SizedBox(height: 14),
@@ -343,6 +343,21 @@ class _ModuleConfigFormState extends State<_ModuleConfigForm> {
       ],
     );
   }
+}
+
+// Older cores sent ai.provider as free text without the list of harness modules: offer pi until they send the enum.
+Map<String, dynamic> _fieldSchema(ConfigSection section) {
+  final properties = section.schema['properties'];
+  if (section.section != 'ai' || properties is! Map) return section.schema;
+  final provider = properties['provider'];
+  if (provider is! Map || provider['enum'] is List) return section.schema;
+  return {
+    ...section.schema,
+    'properties': {
+      ...properties,
+      'provider': {...provider, 'enum': ['pi']},
+    },
+  };
 }
 
 class _ModuleActionButton extends StatefulWidget {
