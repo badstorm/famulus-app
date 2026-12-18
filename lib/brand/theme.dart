@@ -96,6 +96,25 @@ ThemeData famulusTheme(Brightness brightness) {
     outlineVariant: t.line,
     onSurfaceVariant: t.muted,
   );
+  // One scale for the whole app: 14 for reading and typing, 12 for what goes beside it, headings by weight.
+  final base = (brightness == Brightness.dark ? Typography.material2021().white : Typography.material2021().black)
+      .apply(bodyColor: t.text, displayColor: t.text);
+  final text = base.copyWith(
+    headlineSmall: base.headlineSmall!.copyWith(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.4, height: 1.2),
+    titleLarge: base.titleLarge!.copyWith(fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.2, height: 1.25),
+    titleMedium: base.titleMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.3),
+    titleSmall: base.titleSmall!.copyWith(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0, height: 1.3),
+    bodyLarge: base.bodyLarge!.copyWith(fontSize: 14, letterSpacing: 0, height: 1.4),
+    bodyMedium: base.bodyMedium!.copyWith(fontSize: 14, letterSpacing: 0, height: 1.4),
+    bodySmall: base.bodySmall!.copyWith(fontSize: 12, letterSpacing: 0, height: 1.35, color: t.muted),
+    labelLarge: base.labelLarge!.copyWith(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0),
+    labelMedium: base.labelMedium!.copyWith(fontSize: 12, letterSpacing: 0),
+    labelSmall: base.labelSmall!.copyWith(fontSize: 11, letterSpacing: 0),
+  );
+  final buttonText = WidgetStatePropertyAll(text.labelLarge);
+  const buttonSize = WidgetStatePropertyAll(Size(0, 36));
+  const buttonPadding = WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14));
+  final buttonShape = WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)));
   final border = OutlineInputBorder(
     borderRadius: BorderRadius.circular(8),
     borderSide: BorderSide(color: t.line),
@@ -104,41 +123,73 @@ ThemeData famulusTheme(Brightness brightness) {
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: t.bg,
+    textTheme: text,
+    hoverColor: t.selected.withValues(alpha: 0.6),
+    focusColor: t.selected,
+    splashFactory: NoSplash.splashFactory,
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(6)),
+      textStyle: text.bodySmall!.copyWith(color: t.bg),
+      waitDuration: const Duration(milliseconds: 500),
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStatePropertyAll(t.line),
+      radius: const Radius.circular(4),
+      thickness: const WidgetStatePropertyAll(6),
+    ),
     dividerColor: t.line,
     dividerTheme: DividerThemeData(color: t.line, thickness: 1, space: 1),
     extensions: [t],
-    visualDensity: VisualDensity.compact,
+    visualDensity: VisualDensity.standard,
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       fillColor: t.panel,
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(borderSide: BorderSide(color: t.leaf)),
-      hintStyle: TextStyle(color: t.muted),
+      hintStyle: text.bodyMedium!.copyWith(color: t.muted),
+      labelStyle: text.bodyMedium!.copyWith(color: t.muted),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: t.accent,
-        foregroundColor: t.onAccent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+      style: FilledButton.styleFrom(backgroundColor: t.accent, foregroundColor: t.onAccent, elevation: 0).copyWith(
+        textStyle: buttonText,
+        minimumSize: buttonSize,
+        padding: buttonPadding,
+        shape: buttonShape,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: t.text,
-        side: BorderSide(color: t.line),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      style: OutlinedButton.styleFrom(foregroundColor: t.text, side: BorderSide(color: t.line)).copyWith(
+        textStyle: buttonText,
+        minimumSize: buttonSize,
+        padding: buttonPadding,
+        shape: buttonShape,
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: t.muted)),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: t.muted).copyWith(
+        textStyle: WidgetStatePropertyAll(text.labelLarge!.copyWith(fontWeight: FontWeight.w500)),
+        minimumSize: buttonSize,
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+        shape: buttonShape,
+      ),
+    ),
     popupMenuTheme: PopupMenuThemeData(
       color: t.panel,
+      elevation: 6,
+      shadowColor: const Color(0x33080628),
+      surfaceTintColor: Colors.transparent,
+      textStyle: text.bodyMedium,
+      labelTextStyle: WidgetStatePropertyAll(text.bodyMedium),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: t.line)),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: t.panel,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: text.titleLarge,
+      contentTextStyle: text.bodyMedium,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: t.line)),
     ),
   );
