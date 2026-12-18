@@ -70,21 +70,26 @@ void main() {
 
     await tester.tap(find.byKey(const Key('notifications-bell')));
     await tester.pumpAndSettle();
-    expect(app.page, AppPage.notifications);
+    expect(app.page, AppPage.home, reason: 'the bell opens the dropdown, not the page');
     expect(find.text('Halfway through the report'), findsOneWidget);
     expect(find.text('Downloading episode 1/2'), findsOneWidget);
     expect(find.text('Order 42 imported'), findsOneWidget);
-    expect(find.text('Agent'), findsWidgets);
-    expect(find.text('Downloader'), findsOneWidget);
 
     await tester.tap(find.text('Mark all read'));
     await tester.pumpAndSettle();
     expect(app.current!.unread, 0);
     expect(anubi.notifications.every((n) => !n.unread), isTrue);
     expect(find.text('Mark all read'), findsNothing);
+
+    await tester.tap(find.text('See all notifications'));
+    await tester.pumpAndSettle();
+    expect(app.page, AppPage.notifications);
+    expect(find.text('Halfway through the report'), findsOneWidget);
+    expect(find.text('Agent'), findsWidgets);
+    expect(find.text('Downloader'), findsOneWidget);
   });
 
-  testWidgets('tapping a notification marks it read and opens its run', (tester) async {
+  testWidgets('tapping a notification in the dropdown marks it read and opens its run', (tester) async {
     await start(tester);
     await tester.tap(find.byKey(const Key('notifications-bell')));
     await tester.pumpAndSettle();
@@ -92,7 +97,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(anubi.notifications.firstWhere((n) => n.id == 2).unread, isFalse);
     expect(app.current!.unread, 0);
-    expect(app.page, AppPage.notifications, reason: 'no run to open');
+    expect(app.page, AppPage.home, reason: 'no run to open: the menu simply closes');
+
+    await tester.tap(find.byKey(const Key('notifications-bell')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Order 42 imported'));
     await tester.pumpAndSettle();
     expect(app.page, AppPage.run);

@@ -381,5 +381,6 @@
   "instanceId": "Instance",
   "ownerLabel": "Owner",
   "modelLabel": "Model",
-  "coreTab": "General"
+  "coreTab": "General",
+  "notificationsSeeAll": "See all notifications"
 }

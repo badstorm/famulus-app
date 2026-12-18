@@ -135,6 +135,28 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
+        const SizedBox(height: 14),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 504),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.notifications, style: Theme.of(context).textTheme.titleSmall),
+                    Text(l.notificationsLede, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              Switch(
+                key: const Key('notifications'),
+                value: s.notifications,
+                onChanged: (v) => app.setSettings(s.copyWith(notifications: v)),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 30),
         SectionLabel(l.ownerPassword),
         Text(l.ownerPasswordLede, style: TextStyle(fontSize: 13, color: t.muted)),

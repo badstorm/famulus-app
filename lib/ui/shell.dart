@@ -76,6 +76,7 @@ class TopBar extends StatefulWidget {
 
 class _TopBarState extends State<TopBar> {
   final search = TextEditingController();
+  final notificationsMenu = MenuController();
 
   @override
   void didUpdateWidget(TopBar old) {
@@ -136,28 +137,42 @@ class _TopBarState extends State<TopBar> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                key: const Key('notifications-bell'),
-                tooltip: l.navNotifications,
-                onPressed: () => app.go(AppPage.notifications),
-                icon: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(Icons.notifications_none, size: 21, color: session.unread > 0 ? t.text : t.muted),
-                    if (session.unread > 0)
-                      Positioned(
-                        right: -6,
-                        top: -4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
-                          child: Text(
-                            session.unread > 99 ? '99+' : '${session.unread}',
-                            style: TextStyle(color: t.bg, fontSize: 10, fontWeight: FontWeight.w700, height: 1.5),
+              MenuAnchor(
+                controller: notificationsMenu,
+                alignmentOffset: const Offset(-340, 6),
+                style: MenuStyle(
+                  backgroundColor: WidgetStatePropertyAll(t.panel),
+                  surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+                  elevation: WidgetStatePropertyAll(6),
+                  padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                  shape: WidgetStatePropertyAll(
+                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: t.line)),
+                  ),
+                ),
+                menuChildren: [NotificationsMenu(session: session, onClose: notificationsMenu.close)],
+                builder: (context, controller, child) => IconButton(
+                  key: const Key('notifications-bell'),
+                  tooltip: l.navNotifications,
+                  onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(Icons.notifications_none, size: 21, color: session.unread > 0 ? t.text : t.muted),
+                      if (session.unread > 0)
+                        Positioned(
+                          right: -6,
+                          top: -4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
+                            child: Text(
+                              session.unread > 99 ? '99+' : '${session.unread}',
+                              style: TextStyle(color: t.bg, fontSize: 10, fontWeight: FontWeight.w700, height: 1.5),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               PopupMenuButton<String>(

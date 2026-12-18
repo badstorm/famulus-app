@@ -183,5 +183,6 @@
   "instanceId": "Istanza",
   "ownerLabel": "Proprietario",
   "modelLabel": "Modello",
-  "coreTab": "Generale"
+  "coreTab": "Generale",
+  "notificationsSeeAll": "Vedi tutte le notifiche"
 }

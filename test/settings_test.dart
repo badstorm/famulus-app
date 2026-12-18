@@ -52,14 +52,14 @@ void main() {
     expect(find.text('OWNER PASSWORD'), findsOneWidget);
     expect(find.text('DEVICES'), findsOneWidget);
     expect(find.text('Connected famuli'), findsNothing);
-    expect(find.byKey(const Key('notifications')), findsNothing);
-
-    app.go(AppPage.notifications);
-    await tester.pumpAndSettle();
     expect(find.byKey(const Key('notifications')), findsOneWidget);
     await tester.tap(find.byKey(const Key('notifications')));
     await tester.pumpAndSettle();
     expect(app.settings.notifications, isFalse);
+
+    app.go(AppPage.notifications);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('notifications')), findsNothing);
   });
 
   testWidgets('modules page has a General tab and a tab for each external module; the core module database stays out', (tester) async {

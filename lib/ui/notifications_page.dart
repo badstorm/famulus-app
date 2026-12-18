@@ -7,6 +7,7 @@ import '../app.dart';
 import '../brand/theme.dart';
 import '../l10n/app_localizations.dart';
 import '../state/agent.dart';
+import '../state/app_state.dart';
 import 'common.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -34,10 +35,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context);
     final l = context.l;
     final s = widget.session;
-    final settings = app.settings;
     return ListView(
       padding: const EdgeInsets.fromLTRB(32, 22, 32, 32),
       children: [
@@ -49,28 +48,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
           ],
         ),
         const SizedBox(height: 14),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l.notifications, style: Theme.of(context).textTheme.titleSmall),
-                    Text(l.notificationsLede, style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              Switch(
-                key: const Key('notifications'),
-                value: settings.notifications,
-                onChanged: (v) => app.setSettings(settings.copyWith(notifications: v)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
         if (s.notifications.isEmpty) EmptyNote(l.noNotifications),
         for (final n in s.notifications) _NotificationRow(session: s, notification: n),
       ],
@@ -79,10 +56,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
 }
 
 class _NotificationRow extends StatelessWidget {
-  const _NotificationRow({required this.session, required this.notification});
+  const _NotificationRow({required this.session, required this.notification, this.onClose});
 
   final AgentSession session;
   final AppNotification notification;
+
+  /// Called after the notification is marked read, e.g. to close the menu.
+  final VoidCallback? onClose;
 
   String _source(AppLocalizations l) =>
       notification.source == 'agent' ? l.sourceAgent : originLabel(notification.source);
@@ -102,7 +82,9 @@ class _NotificationRow extends StatelessWidget {
           } catch (exc) {
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$exc')));
           }
-          if (context.mounted && n.runId != null) app.openRun(n.runId!);
+          if (!context.mounted) return;
+          onClose?.call();
+          if (n.runId != null) app.openRun(n.runId!);
         },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -131,6 +113,84 @@ class _NotificationRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The compact notifications list in the top bar's bell menu: recent updates, mark all read and a link to the page.
+class NotificationsMenu extends StatelessWidget {
+  const NotificationsMenu({super.key, required this.session, required this.onClose});
+
+  final AgentSession session;
+
+  /// Closes the menu (it is an overlay child, not a route).
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final l = context.l;
+    final t = context.tokens;
+    return SizedBox(
+      width: 380,
+      child: ListenableBuilder(
+        listenable: session,
+        builder: (context, _) {
+          final items = session.notifications.take(8).toList();
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 10, 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(l.navNotifications, style: Theme.of(context).textTheme.titleSmall)),
+                    if (session.unread > 0)
+                      LinkButton(
+                        l.markAllRead,
+                        onPressed: () async {
+                          try {
+                            await session.markAllRead();
+                          } catch (exc) {
+                            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$exc')));
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              if (items.isEmpty)
+                Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: EmptyNote(l.noNotifications))
+              else
+                Column(
+                  children: [
+                    for (final n in items)
+                      _NotificationRow(
+                        session: session,
+                        notification: n,
+                        onClose: onClose,
+                      ),
+                  ],
+                ),
+              Divider(height: 1, color: t.line),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () {
+                      onClose();
+                      app.go(AppPage.notifications);
+                    },
+                    child: Text(l.notificationsSeeAll),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
