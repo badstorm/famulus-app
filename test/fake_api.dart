@@ -13,8 +13,10 @@ class FakeAgent {
     this.password = 'correct horse battery',
     List<Run>? runs,
     List<OwnerRequest>? requests,
+    List<AppNotification>? notifications,
   })  : runs = runs ?? [],
-        requests = requests ?? [];
+        requests = requests ?? [],
+        notifications = notifications ?? [];
 
   final String id;
   final String name;
@@ -22,6 +24,7 @@ class FakeAgent {
   final String password;
   final List<Run> runs;
   final List<OwnerRequest> requests;
+  final List<AppNotification> notifications;
   final List<(int, List<OwnerAnswer>?)> answers = [];
   final List<String> tasks = [];
   final List<List<Attachment>> sent = [];
@@ -95,6 +98,32 @@ class FakeApi implements AgentApi {
   Future<void> answer(int requestId, List<OwnerAnswer>? answers) async {
     agent.answers.add((requestId, answers));
     agent.requests.removeWhere((r) => r.id == requestId);
+  }
+
+  @override
+  Future<NotificationFeed> notifications({int limit = 50, int? before, int? runId}) async {
+    final items = agent.notifications
+        .where((n) => (before == null || n.id < before) && (runId == null || n.runId == runId))
+        .toList()
+      ..sort((a, b) => b.id.compareTo(a.id));
+    return NotificationFeed(items.take(limit).toList(), agent.notifications.where((n) => n.unread).length);
+  }
+
+  @override
+  Future<AppNotification> readNotification(int id) async {
+    final i = agent.notifications.indexWhere((n) => n.id == id);
+    if (i < 0) throw const ApiException(404, 'notification not found');
+    final n = agent.notifications[i];
+    if (n.unread) agent.notifications[i] = n.copyWith(readAt: DateTime.now());
+    return agent.notifications[i];
+  }
+
+  @override
+  Future<void> readAllNotifications() async {
+    final now = DateTime.now();
+    for (var i = 0; i < agent.notifications.length; i++) {
+      if (agent.notifications[i].unread) agent.notifications[i] = agent.notifications[i].copyWith(readAt: now);
+    }
   }
 
   @override
@@ -263,4 +292,14 @@ OwnerRequest approval(int id, int runId, String action, {String detail = ''}) =>
       runId: runId,
       origin: 'email_assistant',
       createdAt: DateTime.now(),
+    );
+
+AppNotification makeNotification(int id, String text, {String source = 'odoo', int? runId, bool read = false}) =>
+    AppNotification(
+      id: id,
+      text: text,
+      source: source,
+      runId: runId,
+      createdAt: DateTime.now(),
+      readAt: read ? DateTime.now() : null,
     );

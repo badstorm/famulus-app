@@ -10,6 +10,7 @@ import 'activity_page.dart';
 import 'add_famulus.dart';
 import 'common.dart';
 import 'home_page.dart';
+import 'notifications_page.dart';
 import 'lists_page.dart';
 import 'run_page.dart';
 import 'settings_page.dart';
@@ -42,6 +43,7 @@ class Shell extends StatelessWidget {
                       AppPage.workspaces => WorkspacesPage(key: ValueKey('workspaces:${session.agent.id}'), session: session),
                       AppPage.skills => SkillsPage(session: session),
                       AppPage.settings => SettingsPage(session: session),
+                      AppPage.notifications => NotificationsPage(session: session),
                       AppPage.run => RunPage(key: ValueKey('${session.agent.id}:${app.runId}'), session: session, runId: app.runId!),
                     },
                   ),
@@ -124,7 +126,36 @@ class _TopBarState extends State<TopBar> {
             ),
           ),
           const Spacer(),
-          const SizedBox(width: 120),
+          SizedBox(
+            width: 120,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                key: const Key('notifications-bell'),
+                tooltip: l.navNotifications,
+                onPressed: () => app.go(AppPage.notifications),
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(Icons.notifications_none, size: 21, color: session.unread > 0 ? t.text : t.muted),
+                    if (session.unread > 0)
+                      Positioned(
+                        right: -6,
+                        top: -4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
+                          child: Text(
+                            session.unread > 99 ? '99+' : '${session.unread}',
+                            style: TextStyle(color: t.bg, fontSize: 10, fontWeight: FontWeight.w700, height: 1.5),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -236,6 +267,7 @@ class Sidebar extends StatelessWidget {
       (AppPage.workspaces, Icons.folder_outlined, l.navWorkspaces),
       (AppPage.skills, Icons.menu_book_outlined, l.navSkills),
       (AppPage.settings, Icons.tune, l.navSettings),
+      (AppPage.notifications, Icons.notifications_none, l.navNotifications),
     ];
     final status = session.status;
     return Container(
@@ -268,12 +300,8 @@ class Sidebar extends StatelessWidget {
                               )),
                         ),
                         if (page == AppPage.home && session.pendingCount > 0)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
-                            child: Text('${session.pendingCount}',
-                                style: TextStyle(color: t.bg, fontSize: 11, fontWeight: FontWeight.w700, height: 1.6)),
-                          ),
+                          _Badge(count: session.pendingCount),
+                        if (page == AppPage.notifications && session.unread > 0) _Badge(count: session.unread),
                       ],
                     ),
                   ),
@@ -297,6 +325,22 @@ class Sidebar extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
+      child: Text('$count', style: TextStyle(color: t.bg, fontSize: 11, fontWeight: FontWeight.w700, height: 1.6)),
     );
   }
 }

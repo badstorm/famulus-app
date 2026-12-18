@@ -11,6 +11,7 @@ The design is in [issue #1](https://github.com/duckpage/famulus-app/issues/1). T
 - **A run's page.** What came in, what the agent did, who decided.
 - **Activity.** Every run, filtered by origin.
 - **Workspaces, Skills.** Lists.
+- **Notifications.** Updates from the agent and its modules, live and in a list, with an unread count; a notification tied to a run opens it. In the background they also become system notifications, where a click opens the run (or the list).
 - **Settings.** This app's language and theme; the connected famuli.
 
 Adding a famulus asks for its address and the owner's password. The password is used once, to get a device token (`POST /api/v1/auth/token`), and the token is kept in the OS secure store: Keychain, Credential Manager or libsecret. The agent's instance key identifies a famulus, so the same famulus cannot be added twice.

@@ -10,7 +10,7 @@ import 'agent.dart';
 import 'notifier.dart';
 import 'storage.dart';
 
-enum AppPage { home, activity, files, workspaces, skills, settings, run }
+enum AppPage { home, activity, files, workspaces, skills, settings, notifications, run }
 
 /// Why an agent could not be added.
 enum AddAgentError { wrongPassword, defaultPassword, unreachable, alreadyAdded, tooMany, other }
@@ -150,6 +150,10 @@ class AppState extends ChangeNotifier {
       final r = Run.fromJson(run);
       notifier.show(1000000 + r.id, who, '${r.headline} · ${r.status.name}', '${session.agent.id}:${r.id}');
     }
+    if (name == 'notification' && data['notification'] is Map) {
+      final n = AppNotification.fromJson(Map<String, dynamic>.from(data['notification'] as Map));
+      notifier.show(2000000 + n.id, who, n.text, '${session.agent.id}:${n.runId ?? 0}');
+    }
   }
 
   /// A click on a notification: the agent and the run it is about.
@@ -160,7 +164,11 @@ class AppState extends ChangeNotifier {
     final runId = int.tryParse(payload.substring(cut + 1));
     if (!sessions.any((s) => s.agent.id == id)) return;
     select(id);
-    if (runId != null && runId > 0) openRun(runId);
+    if (runId != null && runId > 0) {
+      openRun(runId);
+    } else if (runId == 0) {
+      go(AppPage.notifications);
+    }
   }
 
   Future<void> setSettings(AppSettings value) async {

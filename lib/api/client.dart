@@ -39,6 +39,11 @@ abstract class AgentApi {
   Future<List<RunEvent>> runEvents(int id);
   Future<List<OwnerRequest>> requests({String status = 'open'});
   Future<void> answer(int requestId, List<OwnerAnswer>? answers);
+
+  /// Updates for the owner, newest first, with how many are unread; [runId] narrows them to one run.
+  Future<NotificationFeed> notifications({int limit = 50, int? before, int? runId});
+  Future<AppNotification> readNotification(int id);
+  Future<void> readAllNotifications();
   Future<int> startRun(String prompt, {String workspace = 'app:tasks', List<Attachment> attachments = const []});
 
   /// The owner writes about a finished run; the id of the child run that continues it.
@@ -206,6 +211,40 @@ class HttpAgentApi implements AgentApi {
   @override
   Future<void> answer(int requestId, List<OwnerAnswer>? answers) async {
     await _post('/requests/$requestId/answer', {'answers': answers?.map((a) => a.toJson()).toList()});
+  }
+
+  bool _notifications = true;
+
+  // Notifications are new in the core; an older agent answers 404, and the app simply shows none.
+  @override
+  Future<NotificationFeed> notifications({int limit = 50, int? before, int? runId}) async {
+    if (!_notifications) return const NotificationFeed([], 0);
+    try {
+      final body = await _get('/notifications', {
+        'limit': '$limit',
+        if (before != null) 'before': '$before',
+        if (runId != null) 'run_id': '$runId',
+      });
+      return NotificationFeed(
+        _list(body, 'notifications').map(AppNotification.fromJson).toList(),
+        (body['unread'] as num?)?.toInt() ?? 0,
+      );
+    } on ApiException catch (exc) {
+      if (exc.status != 404) rethrow;
+      _notifications = false;
+      return const NotificationFeed([], 0);
+    }
+  }
+
+  @override
+  Future<AppNotification> readNotification(int id) async {
+    final body = await _post('/notifications/$id/read', const {});
+    return AppNotification.fromJson(Map<String, dynamic>.from(body['notification'] as Map));
+  }
+
+  @override
+  Future<void> readAllNotifications() async {
+    await _post('/notifications/read-all', const {});
   }
 
   @override
