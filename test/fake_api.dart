@@ -24,6 +24,11 @@ class FakeAgent {
   final List<OwnerRequest> requests;
   final List<(int, List<OwnerAnswer>?)> answers = [];
   final List<String> tasks = [];
+  final List<List<Attachment>> sent = [];
+  final List<(int, String)> followUps = [];
+  final List<int> cancelled = [];
+  final List<RecentFile> files = [];
+  final Map<String, List<WorkspaceFile>> folders = {};
   final List<int> revoked = [];
   final events = StreamController<ServerEvent>.broadcast();
   int _tokens = 0;
@@ -66,7 +71,8 @@ class FakeApi implements AgentApi {
   Future<AgentStatus> status() async => agent.status;
 
   @override
-  Future<List<Run>> runs({int limit = 50}) async => agent.runs.take(limit).toList();
+  Future<List<Run>> runs({int limit = 50, int? before}) async =>
+      agent.runs.where((r) => before == null || r.id < before).take(limit).toList();
 
   @override
   Future<Run> run(int id) async => agent.runs.firstWhere((r) => r.id == id);
@@ -84,15 +90,37 @@ class FakeApi implements AgentApi {
   }
 
   @override
-  Future<int> startRun(String prompt, {String workspace = 'app:tasks'}) async {
+  Future<int> startRun(String prompt, {String workspace = 'app:tasks', List<Attachment> attachments = const []}) async {
     agent.tasks.add(prompt);
+    agent.sent.add(attachments);
     final id = agent.runs.length + 100;
     agent.runs.insert(0, makeRun(id, prompt, status: RunStatus.queued, origin: 'api'));
     return id;
   }
 
   @override
-  Future<List<NamedItem>> workspaces() async => const [NamedItem('badstorm-developer', 'email:developer@badstorm.xyz')];
+  Future<int> followUp(int runId, String prompt, {List<Attachment> attachments = const []}) async {
+    agent.followUps.add((runId, prompt));
+    agent.sent.add(attachments);
+    final id = agent.runs.length + 100;
+    agent.runs.insert(0, makeRun(id, prompt, status: RunStatus.queued, origin: 'api', parent: runId));
+    return id;
+  }
+
+  @override
+  Future<void> cancelRun(int runId) async => agent.cancelled.add(runId);
+
+  @override
+  Future<List<Workspace>> workspaces() async => const [Workspace(id: 3, key: 'email:developer@badstorm.xyz', name: 'badstorm-developer')];
+
+  @override
+  Future<List<RecentFile>> recentFiles({int limit = 30, DateTime? before}) async => agent.files.take(limit).toList();
+
+  @override
+  Future<List<WorkspaceFile>> folder(int workspaceId, String path) async => agent.folders[path] ?? const [];
+
+  @override
+  Future<List<int>> download(int workspaceId, String path) async => const [104, 105];
 
   @override
   Future<List<NamedItem>> skills() async => const [NamedItem('email-reply', 'How to answer emails')];
@@ -107,7 +135,7 @@ class FakeApi implements AgentApi {
   void close() {}
 }
 
-Run makeRun(int id, String title, {RunStatus status = RunStatus.done, String origin = 'email_assistant', String answer = ''}) => Run(
+Run makeRun(int id, String title, {RunStatus status = RunStatus.done, String origin = 'email_assistant', String answer = '', int? parent}) => Run(
       id: id,
       status: status,
       origin: origin,
@@ -115,6 +143,8 @@ Run makeRun(int id, String title, {RunStatus status = RunStatus.done, String ori
       prompt: title,
       answer: answer,
       workspaceName: 'chat',
+      workspaceId: 3,
+      parentRunId: parent,
       createdAt: DateTime.now(),
     );
 

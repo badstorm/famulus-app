@@ -8,7 +8,9 @@ import '../l10n/app_localizations.dart';
 import '../state/app_state.dart';
 import '../state/agent.dart';
 import 'common.dart';
+import 'compose.dart';
 import 'decision_card.dart';
+import 'lists_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.session});
@@ -48,6 +50,9 @@ class HomePage extends StatelessWidget {
           SectionLabel(l.recentRuns, trailing: LinkButton(l.seeAll, onPressed: () => app.go(AppPage.activity))),
           if (recent.isEmpty) session.connection == Connection.connecting ? const LoadingNote() : EmptyNote(l.noRuns),
           for (final run in recent) RunRow(run: run, onTap: () => app.openRun(run.id)),
+          const SizedBox(height: 22),
+          SectionLabel(l.recentFiles, trailing: LinkButton(l.seeAll, onPressed: () => app.go(AppPage.files))),
+          _RecentFiles(session: session),
         ],
       ),
     );
@@ -65,31 +70,6 @@ class _Header extends StatefulWidget {
 
 class _HeaderState extends State<_Header> {
   bool composing = false;
-  bool sending = false;
-  final task = TextEditingController();
-
-  @override
-  void dispose() {
-    task.dispose();
-    super.dispose();
-  }
-
-  Future<void> send() async {
-    final text = task.text.trim();
-    if (text.isEmpty || sending) return;
-    setState(() => sending = true);
-    try {
-      final id = await widget.session.startTask(text);
-      task.clear();
-      if (!mounted) return;
-      setState(() => composing = false);
-      AppScope.of(context).openRun(id);
-    } catch (exc) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$exc')));
-    } finally {
-      if (mounted) setState(() => sending = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,28 +92,71 @@ class _HeaderState extends State<_Header> {
                 ],
               ),
             ),
-            OutlinedButton(onPressed: () => setState(() => composing = !composing), child: Text(l.newTask)),
+            OutlinedButton(onPressed: () => setState(() => composing = !composing), child: Text(composing ? l.cancel : l.newTask)),
           ],
         ),
         if (composing)
           Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: task,
-                    autofocus: true,
-                    onSubmitted: (_) => send(),
-                    decoration: InputDecoration(hintText: l.newTaskHint(s.agent.name)),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                OutlinedButton(onPressed: sending ? null : send, child: Text(l.send)),
-              ],
+            child: ComposeBox(
+              autofocus: true,
+              hint: l.newTaskHintLong(s.agent.name),
+              onSend: (text, files) async {
+                final app = AppScope.of(context);
+                final id = await s.startTask(text, attachments: files);
+                if (mounted) setState(() => composing = false);
+                app.openRun(id);
+              },
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The last files the runs wrote; loaded again when the runs change.
+class _RecentFiles extends StatefulWidget {
+  const _RecentFiles({required this.session});
+
+  final AgentSession session;
+
+  @override
+  State<_RecentFiles> createState() => _RecentFilesState();
+}
+
+class _RecentFilesState extends State<_RecentFiles> {
+  late Future<List<RecentFile>> files;
+  List<Run>? _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void didUpdateWidget(_RecentFiles old) {
+    super.didUpdateWidget(old);
+    if (!identical(_seen, widget.session.runs)) setState(load);
+  }
+
+  void load() {
+    _seen = widget.session.runs;
+    files = widget.session.api.recentFiles(limit: 5);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<RecentFile>>(
+      future: files,
+      builder: (context, snap) {
+        // A refresh keeps the rows already shown instead of blinking to "loading".
+        final items = snap.data;
+        if (items == null && snap.connectionState != ConnectionState.done) return const LoadingNote();
+        if (snap.hasError) return EmptyNote('${snap.error}');
+        if (items == null || items.isEmpty) return EmptyNote(context.l.noFiles);
+        return Column(children: [for (final f in items) RecentFileRow(session: widget.session, file: f)]);
+      },
     );
   }
 }

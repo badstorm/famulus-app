@@ -31,14 +31,28 @@ class TokenGrant {
 /// What the app asks of one agent. The HTTP one talks to a real agent; tests use a fake.
 abstract class AgentApi {
   Future<AgentStatus> status();
-  Future<List<Run>> runs({int limit = 50});
+  /// The latest runs, as summary rows; [before] is a run id, for the next page.
+  Future<List<Run>> runs({int limit = 50, int? before});
+
+  /// One run with its children and the files it wrote.
   Future<Run> run(int id);
   Future<List<RunEvent>> runEvents(int id);
   Future<List<OwnerRequest>> requests({String status = 'open'});
   Future<void> answer(int requestId, List<OwnerAnswer>? answers);
-  Future<int> startRun(String prompt, {String workspace = 'app:tasks'});
-  Future<List<NamedItem>> workspaces();
+  Future<int> startRun(String prompt, {String workspace = 'app:tasks', List<Attachment> attachments = const []});
+
+  /// The owner writes about a finished run; the id of the child run that continues it.
+  Future<int> followUp(int runId, String prompt, {List<Attachment> attachments = const []});
+  Future<void> cancelRun(int runId);
+  Future<List<Workspace>> workspaces();
   Future<List<NamedItem>> skills();
+
+  /// The files the latest runs wrote, newest first; [before] is the last one's time, for the next page.
+  Future<List<RecentFile>> recentFiles({int limit = 30, DateTime? before});
+
+  /// One folder of a workspace ('' is the workspace itself).
+  Future<List<WorkspaceFile>> folder(int workspaceId, String path);
+  Future<List<int>> download(int workspaceId, String path);
   Future<void> revokeToken(int id);
 
   /// The agent's live events; the stream ends when the connection drops.
@@ -120,9 +134,9 @@ class HttpAgentApi implements AgentApi {
 
   Map<String, String> get _headers => {'authorization': 'Bearer $token', 'content-type': 'application/json'};
 
-  Future<Map<String, dynamic>> _send(Future<http.Response> Function() call) async {
+  Future<Map<String, dynamic>> _send(Future<http.Response> Function() call, {Duration timeout = const Duration(seconds: 20)}) async {
     try {
-      return _decode(await call().timeout(const Duration(seconds: 20)));
+      return _decode(await call().timeout(timeout));
     } on ApiException {
       rethrow;
     } catch (exc) {
@@ -133,8 +147,9 @@ class HttpAgentApi implements AgentApi {
   Future<Map<String, dynamic>> _get(String path, [Map<String, String>? query]) =>
       _send(() => _http.get(_uri(path, query), headers: _headers));
 
+  // Uploads up to 20 MB take longer than a click.
   Future<Map<String, dynamic>> _post(String path, Object body) =>
-      _send(() => _http.post(_uri(path), headers: _headers, body: jsonEncode(body)));
+      _send(() => _http.post(_uri(path), headers: _headers, body: jsonEncode(body)), timeout: const Duration(minutes: 2));
 
   List<Map<String, dynamic>> _list(Map<String, dynamic> body, String key) =>
       [for (final v in (body[key] as List? ?? const [])) v as Map<String, dynamic>];
@@ -142,9 +157,22 @@ class HttpAgentApi implements AgentApi {
   @override
   Future<AgentStatus> status() async => AgentStatus.fromJson(await _get('/status'));
 
+  bool _summaries = true;
+
+  // Summary rows are light (0.3.1); an older agent answers 400 to the view, and gets the full runs.
   @override
-  Future<List<Run>> runs({int limit = 50}) async =>
-      _list(await _get('/runs', {'limit': '$limit'}), 'runs').map(Run.fromJson).toList();
+  Future<List<Run>> runs({int limit = 50, int? before}) async {
+    final query = {'limit': '$limit', if (before != null) 'before': '$before'};
+    if (_summaries) {
+      try {
+        return _list(await _get('/runs', {...query, 'view': 'summary'}), 'runs').map(Run.fromJson).toList();
+      } on ApiException catch (exc) {
+        if (exc.status != 400) rethrow;
+        _summaries = false;
+      }
+    }
+    return _list(await _get('/runs', query), 'runs').map(Run.fromJson).toList();
+  }
 
   @override
   Future<Run> run(int id) async => Run.fromJson(await _get('/runs/$id'));
@@ -163,15 +191,59 @@ class HttpAgentApi implements AgentApi {
   }
 
   @override
-  Future<int> startRun(String prompt, {String workspace = 'app:tasks'}) async {
-    final body = await _post('/runs', {'workspace': workspace, 'prompt': prompt});
+  Future<int> startRun(String prompt, {String workspace = 'app:tasks', List<Attachment> attachments = const []}) async {
+    final body = await _post('/runs', {
+      'workspace': workspace,
+      'prompt': prompt,
+      if (attachments.isNotEmpty) 'attachments': [for (final a in attachments) a.toJson()],
+    });
     return (body['id'] as num).toInt();
   }
 
   @override
-  Future<List<NamedItem>> workspaces() async => _list(await _get('/workspaces'), 'workspaces')
-      .map((w) => NamedItem('${w['name'] ?? w['key']}', '${w['key'] ?? ''}'))
+  Future<int> followUp(int runId, String prompt, {List<Attachment> attachments = const []}) async {
+    final body = await _post('/runs/$runId/follow-up', {
+      'prompt': prompt,
+      if (attachments.isNotEmpty) 'attachments': [for (final a in attachments) a.toJson()],
+    });
+    return (body['id'] as num).toInt();
+  }
+
+  @override
+  Future<void> cancelRun(int runId) async {
+    await _post('/runs/$runId/cancel', const {});
+  }
+
+  @override
+  Future<List<Workspace>> workspaces() async => _list(await _get('/workspaces'), 'workspaces').map(Workspace.fromJson).toList();
+
+  @override
+  Future<List<RecentFile>> recentFiles({int limit = 30, DateTime? before}) async => _list(
+          await _get('/files/recent', {'limit': '$limit', if (before != null) 'before': before.toUtc().toIso8601String()}), 'files')
+      .map(RecentFile.fromJson)
       .toList();
+
+  @override
+  Future<List<WorkspaceFile>> folder(int workspaceId, String path) async =>
+      _list(await _get('/workspaces/$workspaceId/files', {if (path.isNotEmpty) 'path': path}), 'entries')
+          .map(WorkspaceFile.fromJson)
+          .toList();
+
+  @override
+  Future<List<int>> download(int workspaceId, String path) async {
+    final encoded = path.split('/').map(Uri.encodeComponent).join('/');
+    try {
+      final res = await _http
+          .get(Uri.parse('$baseUrl/api/v1/workspaces/$workspaceId/files/$encoded'), headers: {'authorization': 'Bearer $token'})
+          .timeout(const Duration(minutes: 2));
+      if (res.statusCode >= 400) _decode(res);
+      return res.bodyBytes;
+    } on ApiException {
+      rethrow;
+    } catch (exc) {
+      throw ApiException(null, '$exc');
+    }
+  }
 
   @override
   Future<List<NamedItem>> skills() async => _list(await _get('/skills'), 'skills')

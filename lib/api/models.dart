@@ -1,4 +1,5 @@
 // What the Famulus client API (/api/v1) returns, as the app reads it.
+import 'dart:convert';
 
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
 String _str(Object? v) => v == null ? '' : '$v';
@@ -84,22 +85,42 @@ class Run {
     this.error,
     this.finishedAt,
     this.parentRunId,
+    this.workspaceId,
+    this.label,
+    this.writtenCount = 0,
+    this.written = const [],
+    this.children = const [],
+    this.decision,
   });
 
+  /// A run as `GET /runs/{id}` gives it, or a summary row (`view=summary`, and the live events): the summary has the
+  /// start of the request where the run has the prompt, and counts the files it wrote where the run lists them.
   factory Run.fromJson(Map<String, dynamic> j) {
     final ws = j['workspace'] is Map ? j['workspace'] as Map : const {};
+    final written = j['written'] is List
+        ? [for (final f in j['written'] as List) WorkspaceFile.fromJson(f as Map<String, dynamic>)]
+        : const <WorkspaceFile>[];
     return Run(
       id: (j['id'] as num).toInt(),
       status: _runStatus(_str(j['status'])),
       origin: _str(j['origin']),
+      label: j['originLabel'] as String?,
       title: j['title'] as String?,
-      prompt: _str(j['prompt']),
+      prompt: _str(j['prompt'] ?? j['request']),
       answer: _str(j['answer']),
       error: j['error'] as String?,
       workspaceName: _str(ws['name']).isEmpty ? _str(ws['key']) : _str(ws['name']),
+      workspaceId: (ws['id'] as num?)?.toInt(),
       createdAt: _date(j['createdAt']) ?? DateTime.now(),
       finishedAt: _date(j['finishedAt']),
       parentRunId: (j['parentRunId'] as num?)?.toInt(),
+      writtenCount: j['written'] is num ? (j['written'] as num).toInt() : written.length,
+      written: written,
+      children: [
+        for (final c in (j['children'] as List? ?? const []))
+          (id: ((c as Map)['id'] as num).toInt(), status: _runStatus(_str(c['status'])), createdAt: _date(c['createdAt']) ?? DateTime.now()),
+      ],
+      decision: j['decision'] is Map ? Decision.fromJson(Map<String, dynamic>.from(j['decision'] as Map)) : null,
     );
   }
 
@@ -116,6 +137,28 @@ class Run {
   final DateTime createdAt;
   final DateTime? finishedAt;
   final int? parentRunId;
+  final int? workspaceId;
+
+  /// The origin as the agent names it (its module's section title); null from an agent before 0.3.1.
+  final String? label;
+
+  /// How many files it wrote; [written] lists them on the run's own page.
+  final int writtenCount;
+  final List<WorkspaceFile> written;
+
+  /// The runs that continue it: follow-ups, answers after a restart.
+  final List<({int id, RunStatus status, DateTime createdAt})> children;
+
+  /// Its latest decided approval (summary rows only).
+  final Decision? decision;
+
+  /// A follow-up waits for the run to finish.
+  bool get finished => status == RunStatus.done || status == RunStatus.error || status == RunStatus.interrupted;
+
+  bool get cancellable => status == RunStatus.queued || status == RunStatus.running;
+
+  /// The origin as the app shows it.
+  String get originName => (label ?? '').isNotEmpty ? label! : originLabel(origin);
 
   bool get active => status == RunStatus.queued || status == RunStatus.running || status == RunStatus.waitingOwner;
 
@@ -240,4 +283,100 @@ class NamedItem {
 
   final String name;
   final String description;
+}
+
+/// An approval of a run, decided.
+class Decision {
+  const Decision({required this.action, required this.approved, required this.status, this.note, this.at});
+
+  factory Decision.fromJson(Map<String, dynamic> j) => Decision(
+        action: _str(j['action']),
+        approved: j['approved'] == true,
+        status: _str(j['status']),
+        note: j['note'] as String?,
+        at: _date(j['at']),
+      );
+
+  final String action;
+  final bool approved;
+
+  /// answered, skipped, expired or cancelled.
+  final String status;
+  final String? note;
+  final DateTime? at;
+}
+
+/// A workspace: one folder of the agent, per contact or topic.
+class Workspace {
+  const Workspace({required this.id, required this.key, required this.name});
+
+  factory Workspace.fromJson(Map<String, dynamic> j) =>
+      Workspace(id: (j['id'] as num?)?.toInt() ?? 0, key: _str(j['key']), name: _str(j['name']).isEmpty ? _str(j['key']) : _str(j['name']));
+
+  final int id;
+
+  /// Chosen by the module, e.g. email:<address>.
+  final String key;
+  final String name;
+}
+
+/// A file or a folder in a workspace.
+class WorkspaceFile {
+  const WorkspaceFile({required this.path, required this.name, required this.size, this.modifiedAt, this.dir = false});
+
+  factory WorkspaceFile.fromJson(Map<String, dynamic> j) => WorkspaceFile(
+        path: _str(j['path']),
+        name: _str(j['name']).isEmpty ? _str(j['path']).split('/').last : _str(j['name']),
+        size: (j['size'] as num?)?.toInt() ?? 0,
+        modifiedAt: _date(j['modifiedAt']),
+        dir: j['type'] == 'dir',
+      );
+
+  /// Relative to the workspace.
+  final String path;
+  final String name;
+  final int size;
+  final DateTime? modifiedAt;
+  final bool dir;
+
+  /// The folder it is in, relative to the workspace ('' at the top).
+  String get folder => path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';
+}
+
+/// A file a run wrote, with its run and workspace (`GET /files/recent`).
+class RecentFile {
+  const RecentFile({required this.file, required this.runId, required this.runTitle, required this.workspace});
+
+  factory RecentFile.fromJson(Map<String, dynamic> j) {
+    final run = j['run'] is Map ? j['run'] as Map : const {};
+    return RecentFile(
+      file: WorkspaceFile.fromJson(j),
+      runId: (run['id'] as num?)?.toInt() ?? 0,
+      runTitle: _str(run['title']),
+      workspace: Workspace.fromJson(j['workspace'] is Map ? Map<String, dynamic>.from(j['workspace'] as Map) : const {}),
+    );
+  }
+
+  final WorkspaceFile file;
+  final int runId;
+  final String runTitle;
+  final Workspace workspace;
+}
+
+/// A file sent with a task or a follow-up.
+class Attachment {
+  const Attachment({required this.name, required this.bytes, this.mimeType});
+
+  final String name;
+  final List<int> bytes;
+  final String? mimeType;
+
+  Map<String, dynamic> toJson() => {'name': name, 'data': base64Encode(bytes), 'mimeType': ?mimeType};
+}
+
+/// A size as people read it: 820 B, 14 KB, 3.2 MB.
+String sizeLabel(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }

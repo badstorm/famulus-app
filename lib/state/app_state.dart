@@ -60,6 +60,9 @@ class AppState extends ChangeNotifier {
   int? runId;
   bool loaded = false;
 
+  /// What the top bar searches for: the activity shows the runs that match it.
+  String query = '';
+
   static String _defaultDevice() {
     try {
       return 'Famulus app on ${Platform.localHostname}';
@@ -190,6 +193,15 @@ class AppState extends ChangeNotifier {
   void go(AppPage to) {
     page = to;
     runId = null;
+    query = '';
+    notifyListeners();
+  }
+
+  /// Searches the runs of the agent in view: the activity, filtered.
+  void search(String text) {
+    page = AppPage.activity;
+    runId = null;
+    query = text.trim();
     notifyListeners();
   }
 
@@ -200,7 +212,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void back() => go(_from);
+  void back() {
+    page = _from;
+    runId = null;
+    notifyListeners();
+  }
 
   @override
   void dispose() {

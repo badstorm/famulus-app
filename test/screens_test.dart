@@ -48,6 +48,30 @@ class _ScreensApi extends FakeApi {
   _ScreensApi(super.agent);
 
   @override
+  Future<Run> run(int id) async {
+    final r = await super.run(id);
+    if (id != 39) return r;
+    final at = DateTime.now().subtract(const Duration(minutes: 52));
+    return Run(
+      id: r.id,
+      status: r.status,
+      origin: r.origin,
+      title: r.title,
+      prompt: 'Invoice 2026/118 from ACME: please file it and remind them of the payment.',
+      answer: r.answer,
+      workspaceName: r.workspaceName,
+      workspaceId: 3,
+      createdAt: r.createdAt,
+      finishedAt: r.finishedAt,
+      written: [
+        WorkspaceFile(path: 'invoices/2026-118-acme.pdf', name: '2026-118-acme.pdf', size: 184320, modifiedAt: at),
+        WorkspaceFile(path: 'drafts/payment-reminder.md', name: 'payment-reminder.md', size: 1240, modifiedAt: at),
+      ],
+      children: [(id: 42, status: RunStatus.done, createdAt: at.add(const Duration(minutes: 20)))],
+    );
+  }
+
+  @override
   Future<List<RunEvent>> runEvents(int id) async {
     final at = DateTime.now().subtract(const Duration(minutes: 3));
     return [
@@ -66,7 +90,8 @@ class _ScreensConnector extends FakeConnector {
   AgentApi open(String baseUrl, String token) => _ScreensApi(agents[normalizeBaseUrl(baseUrl)]!);
 }
 
-Run _run(int id, String title, {RunStatus status = RunStatus.done, String origin = 'email_assistant', int minutesAgo = 0, String answer = ''}) {
+Run _run(int id, String title,
+    {RunStatus status = RunStatus.done, String origin = 'email_assistant', int minutesAgo = 0, String answer = '', int written = 0}) {
   final at = DateTime.now().subtract(Duration(minutes: minutesAgo));
   return Run(
     id: id,
@@ -76,6 +101,8 @@ Run _run(int id, String title, {RunStatus status = RunStatus.done, String origin
     prompt: title,
     answer: answer,
     workspaceName: origin == 'chat' ? 'chat' : 'developer@badstorm.xyz',
+    workspaceId: 3,
+    writtenCount: written,
     createdAt: at,
     finishedAt: status == RunStatus.done ? at.add(const Duration(minutes: 2)) : null,
   );
@@ -95,7 +122,7 @@ void main() {
     final anubi = FakeAgent(id: 'KEY-A', name: 'Anubi', runs: [
       _run(41, 'Summary of the week for BadStorm', status: RunStatus.running, origin: 'chat', minutesAgo: 2),
       _run(40, 'Re: Offer for the new website', status: RunStatus.waitingOwner, minutesAgo: 14),
-      _run(39, 'Invoice 2026/118 from ACME', minutesAgo: 55, answer: 'Filed the invoice and drafted the payment reminder.'),
+      _run(39, 'Invoice 2026/118 from ACME', minutesAgo: 55, answer: 'Filed the invoice and drafted the payment reminder.', written: 2),
       _run(38, 'What is 17 times 23?', origin: 'chat', minutesAgo: 120, answer: '17 × 23 = 391.'),
       _run(37, 'New lead from the website form', origin: 'odoo', minutesAgo: 300, answer: 'Created the lead in Odoo.'),
       _run(36, 'Meeting notes of Monday', status: RunStatus.error, origin: 'chat', minutesAgo: 1500),
@@ -104,6 +131,19 @@ void main() {
           detail: 'Hello Mario, thank you for the offer. We can start on the 12th, as agreed on the phone.'),
     ]);
     final minerva = FakeAgent(id: 'KEY-M', name: 'Minerva', owner: 'ACME', requests: [approval(9, 12, 'Send the reminder to ACME')]);
+    final ago = DateTime.now().subtract(const Duration(minutes: 52));
+    const ws = Workspace(id: 3, key: 'email:developer@badstorm.xyz', name: 'developer@badstorm.xyz');
+    anubi.files.addAll([
+      RecentFile(file: WorkspaceFile(path: 'invoices/2026-118-acme.pdf', name: '2026-118-acme.pdf', size: 184320, modifiedAt: ago), runId: 39, runTitle: 'Invoice 2026/118 from ACME', workspace: ws),
+      RecentFile(file: WorkspaceFile(path: 'drafts/payment-reminder.md', name: 'payment-reminder.md', size: 1240, modifiedAt: ago), runId: 39, runTitle: 'Invoice 2026/118 from ACME', workspace: ws),
+      RecentFile(file: WorkspaceFile(path: 'leads/website-form.json', name: 'website-form.json', size: 820, modifiedAt: ago.subtract(const Duration(hours: 4))), runId: 37, runTitle: 'New lead from the website form', workspace: ws),
+    ]);
+    anubi.folders[''] = [
+      const WorkspaceFile(path: 'drafts', name: 'drafts', size: 0, dir: true),
+      const WorkspaceFile(path: 'invoices', name: 'invoices', size: 0, dir: true),
+      WorkspaceFile(path: 'NOTES.md', name: 'NOTES.md', size: 2210, modifiedAt: ago),
+      WorkspaceFile(path: 'history.md', name: 'history.md', size: 15400, modifiedAt: ago),
+    ];
     final storage = MemoryStorage();
     await storage.write('settings', {'language': language, 'theme': theme});
     final app = AppState(storage: storage, secrets: MemorySecrets(), connector: _ScreensConnector([anubi, minerva]), deviceName: 'test');
@@ -142,6 +182,20 @@ void main() {
         final app = await start(tester, theme: theme);
         app.openRun(40);
         await shot(tester, '$theme-run');
+      });
+
+      testWidgets('run that wrote files', (tester) async {
+        final app = await start(tester, theme: theme);
+        app.openRun(39);
+        await shot(tester, '$theme-run-files');
+      });
+
+      testWidgets('workspace folder', (tester) async {
+        final app = await start(tester, theme: theme);
+        app.go(AppPage.workspaces);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('badstorm-developer'));
+        await shot(tester, '$theme-workspace');
       });
 
       testWidgets('activity', (tester) async {

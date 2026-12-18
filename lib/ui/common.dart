@@ -115,7 +115,7 @@ class RunRow extends StatelessWidget {
             children: [
               if (showId) SizedBox(width: 44, child: Text('#${run.id}', style: context.mono)),
               SizedBox(width: 82, child: Text(timeLabel(context, run.createdAt), style: context.mono)),
-              SizedBox(width: 60, child: Text(originLabel(run.origin), style: context.mono)),
+              SizedBox(width: 60, child: Text(run.originName, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.mono)),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -127,6 +127,10 @@ class RunRow extends StatelessWidget {
                   ],
                 ),
               ),
+              if (run.writtenCount > 0) ...[
+                const SizedBox(width: 12),
+                Text(context.l.filesCount(run.writtenCount), style: context.mono),
+              ],
               const SizedBox(width: 12),
               Text(statusWord(context.l, run.status), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             ],
