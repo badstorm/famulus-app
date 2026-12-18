@@ -122,10 +122,17 @@ void main() {
     expect(anubi.cancelled, [3]);
   });
 
-  testWidgets('the files page lists the files the runs wrote', (tester) async {
+  testWidgets('the files page lists the files the runs wrote and leaves logs out', (tester) async {
     await start(tester);
+    final at = DateTime.now();
     anubi.files.add(RecentFile(
-      file: WorkspaceFile(path: 'request-1/report.pdf', name: 'report.pdf', size: 2048, modifiedAt: DateTime.now()),
+      file: WorkspaceFile(path: 'request-1/report.pdf', name: 'report.pdf', size: 2048, modifiedAt: at),
+      runId: 2,
+      runTitle: 'What is 17 times 23?',
+      workspace: const Workspace(id: 3, key: 'chat', name: 'chat'),
+    ));
+    anubi.files.add(RecentFile(
+      file: WorkspaceFile(path: 'download-1.log', name: 'download-1.log', size: 17, modifiedAt: at),
       runId: 2,
       runTitle: 'What is 17 times 23?',
       workspace: const Workspace(id: 3, key: 'chat', name: 'chat'),
@@ -133,21 +140,52 @@ void main() {
     app.go(AppPage.files);
     await tester.pumpAndSettle();
     expect(find.text('report.pdf'), findsOneWidget);
+    expect(find.text('download-1.log'), findsNothing);
     expect(find.textContaining('request-1 · run 2'), findsOneWidget);
     await tester.tap(find.text('report.pdf'));
     await tester.pumpAndSettle();
     expect(app.runId, 2);
   });
 
+  testWidgets('a run page lists only the files worth showing, not logs', (tester) async {
+    await start(tester);
+    final at = DateTime.now();
+    anubi.runs.insert(0, Run(
+      id: 4,
+      status: RunStatus.done,
+      origin: 'api',
+      title: 'Download the movie',
+      prompt: 'Download the movie',
+      answer: 'Done.',
+      workspaceName: 'app:tasks',
+      workspaceId: 3,
+      createdAt: at,
+      written: [
+        WorkspaceFile(path: 'report.pdf', name: 'report.pdf', size: 2048, modifiedAt: at),
+        WorkspaceFile(path: 'download-1.log', name: 'download-1.log', size: 17, modifiedAt: at),
+      ],
+    ));
+    await app.current!.refresh();
+    app.openRun(4);
+    await tester.pumpAndSettle();
+    expect(find.text('report.pdf'), findsOneWidget);
+    expect(find.text('download-1.log'), findsNothing);
+  });
+
   testWidgets('a workspace opens on its folders', (tester) async {
     await start(tester);
-    anubi.folders[''] = const [WorkspaceFile(path: 'notes', name: 'notes', size: 0, dir: true), WorkspaceFile(path: 'NOTES.md', name: 'NOTES.md', size: 10)];
+    anubi.folders[''] = const [
+      WorkspaceFile(path: 'notes', name: 'notes', size: 0, dir: true),
+      WorkspaceFile(path: 'NOTES.md', name: 'NOTES.md', size: 10),
+      WorkspaceFile(path: 'download-1.log', name: 'download-1.log', size: 17),
+    ];
     anubi.folders['notes'] = const [WorkspaceFile(path: 'notes/today.md', name: 'today.md', size: 5)];
     app.go(AppPage.workspaces);
     await tester.pumpAndSettle();
     await tester.tap(find.text('badstorm-developer'));
     await tester.pumpAndSettle();
     expect(find.text('NOTES.md'), findsOneWidget);
+    expect(find.text('download-1.log'), findsNothing);
     await tester.tap(find.text('notes'));
     await tester.pumpAndSettle();
     expect(find.text('today.md'), findsOneWidget);
@@ -189,6 +227,41 @@ void main() {
     expect(find.byTooltip('Minimize'), findsOneWidget);
     expect(find.byTooltip('Maximize'), findsOneWidget);
     expect(find.byTooltip('Close'), findsOneWidget);
+  });
+
+  testWidgets('recent files on the home leave logs out', (tester) async {
+    await start(tester);
+    final at = DateTime.now();
+    anubi.files.addAll([
+      RecentFile(
+        file: WorkspaceFile(path: 'report.pdf', name: 'report.pdf', size: 2048, modifiedAt: at),
+        runId: 2,
+        runTitle: 'What is 17 times 23?',
+        workspace: const Workspace(id: 3, key: 'chat', name: 'chat'),
+      ),
+      RecentFile(
+        file: WorkspaceFile(path: 'download-1.log', name: 'download-1.log', size: 17, modifiedAt: at),
+        runId: 2,
+        runTitle: 'What is 17 times 23?',
+        workspace: const Workspace(id: 3, key: 'chat', name: 'chat'),
+      ),
+    ]);
+    await app.current!.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('report.pdf'), findsOneWidget);
+    expect(find.text('download-1.log'), findsNothing);
+  });
+
+  testWidgets('a Markdown answer is rendered, not shown as raw markers', (tester) async {
+    await start(tester);
+    anubi.runs.insert(0, makeRun(4, 'Markdown answer', answer: '**Cosa ho fatto**\n\n1. Ricerca\n2. Download\n\n```\n/srv/storage/film.mp4\n```'));
+    await app.current!.refresh();
+    app.openRun(4);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('**Cosa ho fatto**', findRichText: true), findsNothing);
+    expect(find.textContaining('Cosa ho fatto', findRichText: true), findsWidgets);
+    expect(find.textContaining('Ricerca', findRichText: true), findsWidgets);
+    expect(find.textContaining('/srv/storage/film.mp4', findRichText: true), findsWidgets);
   });
 
 }
