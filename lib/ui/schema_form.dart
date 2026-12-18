@@ -137,8 +137,7 @@ class SchemaField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(_title, style: Theme.of(context).textTheme.titleSmall),
-          if (_description != null) Text(_description!, style: Theme.of(context).textTheme.bodySmall),
+          _labelRow(context, _title, style: Theme.of(context).textTheme.titleSmall),
           Container(
             margin: const EdgeInsets.only(top: 6),
             padding: const EdgeInsets.only(left: 14),
@@ -150,24 +149,30 @@ class SchemaField extends StatelessWidget {
     );
   }
 
+  Widget _labelRow(BuildContext context, String text, {TextStyle? style}) {
+    final t = context.tokens;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Flexible(child: Text(text, style: style ?? Theme.of(context).textTheme.titleSmall)),
+        if (_description != null) ...[
+          const SizedBox(width: 6),
+          Tooltip(
+            message: _description!,
+            child: Icon(Icons.info_outline, size: 15, color: t.muted),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _labelled(BuildContext context, Widget field) {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (name.isNotEmpty)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Flexible(child: Text(_title, style: Theme.of(context).textTheme.titleSmall)),
-                const SizedBox(width: 8),
-                Text(name, style: context.mono),
-              ],
-            ),
-          if (_description != null)
-            Padding(padding: const EdgeInsets.only(bottom: 2), child: Text(_description!, style: Theme.of(context).textTheme.bodySmall)),
+          if (name.isNotEmpty) _labelRow(context, _title),
           const SizedBox(height: 4),
           field,
         ],
@@ -198,15 +203,7 @@ class SchemaField extends StatelessWidget {
       padding: const EdgeInsets.only(top: 10),
       child: Row(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_title, style: Theme.of(context).textTheme.titleSmall),
-                if (_description != null) Text(_description!, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
+          Expanded(child: _labelRow(context, _title)),
           Switch(value: on, onChanged: _set),
         ],
       ),

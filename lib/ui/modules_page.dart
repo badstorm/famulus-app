@@ -163,6 +163,31 @@ class _ModulesPageState extends State<ModulesPage> with TickerProviderStateMixin
   }
 }
 
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.section});
+
+  final ConfigSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final description = section.description;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Flexible(child: Text(section.title, style: Theme.of(context).textTheme.titleMedium)),
+        if (description != null && description.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Tooltip(
+            message: description,
+            child: Icon(Icons.info_outline, size: 15, color: t.muted),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _CoreTab extends StatelessWidget {
   const _CoreTab({required this.session, required this.sections, required this.config});
 
@@ -183,17 +208,7 @@ class _CoreTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(c.title, style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(width: 10),
-                    Text(c.section, style: context.mono),
-                  ],
-                ),
-                if ((c.description ?? '').isNotEmpty)
-                  Padding(padding: const EdgeInsets.only(top: 2), child: Text(c.description!, style: TextStyle(color: t.muted))),
+                _SectionTitle(section: c),
                 const SizedBox(height: 8),
                 _ModuleConfigForm(
                   key: ValueKey('core-config:${c.section}'),
@@ -260,17 +275,7 @@ class _ModuleTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(c.title, style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(width: 10),
-                      Text(c.section, style: context.mono),
-                    ],
-                  ),
-                  if ((c.description ?? '').isNotEmpty)
-                    Padding(padding: const EdgeInsets.only(top: 2), child: Text(c.description!, style: TextStyle(color: t.muted))),
+                  _SectionTitle(section: c),
                   const SizedBox(height: 8),
                   _ModuleConfigForm(
                     key: ValueKey('module-config:${m.name}:${c.section}'),

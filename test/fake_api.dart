@@ -253,6 +253,17 @@ class FakeApi implements AgentApi {
           'schema': {'type': 'string', 'title': 'Folder'},
         }),
         ConfigSection.fromJson({
+          'section': 'ai',
+          'title': 'Model',
+          'schema': {
+            'type': 'object',
+            'properties': {
+              'provider': {'type': 'string', 'title': 'Agent harness', 'default': 'pi', 'enum': ['pi']},
+              'openai_base_url': {'type': 'string', 'title': 'Server URL'},
+            },
+          },
+        }),
+        ConfigSection.fromJson({
           'section': 'identity',
           'title': 'Identity',
           'schema': {
@@ -271,7 +282,7 @@ class FakeApi implements AgentApi {
           'schema': {
             'type': 'object',
             'properties': {
-              'host': {'type': 'string', 'title': 'IMAP host'},
+              'host': {'type': 'string', 'title': 'IMAP host', 'description': 'The IMAP server address'},
               'user': {'type': 'string', 'title': 'User'},
               'password': {'type': 'string', 'title': 'Password', 'writeOnly': true},
               'tls': {'type': 'boolean', 'title': 'TLS', 'default': true},

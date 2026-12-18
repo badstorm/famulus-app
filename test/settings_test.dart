@@ -62,17 +62,27 @@ void main() {
     expect(app.settings.notifications, isFalse);
   });
 
-  testWidgets('modules page has a Core tab and a tab for each external module; the core module database stays out', (tester) async {
+  testWidgets('modules page has a General tab and a tab for each external module; the core module database stays out', (tester) async {
     await start(tester);
     app.go(AppPage.modules);
     await tester.pumpAndSettle();
-    expect(find.text('Core'), findsOneWidget);
+    expect(find.text('General'), findsOneWidget);
     expect(find.text('imap'), findsOneWidget);
     expect(find.text('chat'), findsOneWidget);
     expect(find.text('database'), findsNothing);
     expect(find.text('Workspaces folder'), findsOneWidget);
     expect(find.text('Identity'), findsOneWidget);
     expect(find.text('Runs'), findsOneWidget);
+    expect(find.text('Model'), findsOneWidget);
+    expect(find.text('Agent harness'), findsOneWidget);
+    expect(find.text('Default: pi'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'pi'), findsNothing);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('pi').last);
+    await tester.pumpAndSettle();
+    expect(find.text('pi'), findsOneWidget);
 
     await tester.tap(find.text('imap'));
     await tester.pumpAndSettle();
@@ -87,7 +97,7 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Send a test message'), findsOneWidget);
   });
 
-  testWidgets('core config sections are edited in the Core tab', (tester) async {
+  testWidgets('core config sections are edited in the General tab', (tester) async {
     await start(tester);
     app.go(AppPage.modules);
     await tester.pumpAndSettle();
@@ -105,6 +115,9 @@ void main() {
     await tester.tap(find.text('imap'));
     await tester.pumpAndSettle();
     expect(find.text('IMAP host'), findsOneWidget);
+    expect(find.byTooltip('The IMAP server address'), findsOneWidget);
+    expect(find.text('host'), findsNothing);
+    expect(find.text('The IMAP server address'), findsNothing);
     expect(find.text('Saved on the agent: type to replace it'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'imap.example.com'), 'mail.badstorm.xyz');
     await tester.enterText(find.widgetWithText(TextField, 'Default: 993'), '143');

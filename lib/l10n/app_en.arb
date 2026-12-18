@@ -381,5 +381,5 @@
   "instanceId": "Instance",
   "ownerLabel": "Owner",
   "modelLabel": "Model",
-  "coreTab": "Core"
+  "coreTab": "General"
 }
