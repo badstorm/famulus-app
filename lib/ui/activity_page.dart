@@ -41,7 +41,7 @@ class _ActivityPageState extends State<ActivityPage> {
         const SizedBox(height: 14),
         Wrap(spacing: 6, runSpacing: 6, children: [chip(null, l.filterAll), for (final o in origins) chip(o, o)]),
         const SizedBox(height: 12),
-        if (shown.isEmpty) EmptyNote(l.noRuns),
+        if (shown.isEmpty) widget.session.connection == Connection.connecting ? const LoadingNote() : EmptyNote(l.noRuns),
         for (final run in shown) RunRow(run: run, showId: true, onTap: () => app.openRun(run.id)),
       ],
     );

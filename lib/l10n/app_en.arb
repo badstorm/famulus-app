@@ -169,5 +169,28 @@
   },
   "errTooMany": "Too many wrong attempts: try again later.",
   "welcomeTitle": "Welcome to Famulus",
-  "welcomeLede": "Connect your first famulus: an agent on this computer or on a server."
+  "welcomeLede": "Connect your first famulus: an agent on this computer or on a server.",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "about": "About",
+  "aboutLede": "The Famulus app {version}, by duckpage: the control room for your famuli.",
+  "@aboutLede": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "agentVersion": "{name}: Famulus {version}",
+  "@agentVersion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "adding": "Connecting…"
 }

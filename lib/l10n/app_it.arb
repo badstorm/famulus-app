@@ -79,5 +79,11 @@
   "errAlreadyAdded": "{name} è già collegato.",
   "errTooMany": "Troppi tentativi sbagliati: riprova più tardi.",
   "welcomeTitle": "Benvenuto in Famulus",
-  "welcomeLede": "Collega il tuo primo famulus: un agente su questo computer o su un server."
+  "welcomeLede": "Collega il tuo primo famulus: un agente su questo computer o su un server.",
+  "loading": "Caricamento…",
+  "retry": "Riprova",
+  "about": "Informazioni",
+  "aboutLede": "L'app Famulus {version}, di duckpage: la sala di controllo dei tuoi famuli.",
+  "agentVersion": "{name}: Famulus {version}",
+  "adding": "Connessione…"
 }

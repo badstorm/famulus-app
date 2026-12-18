@@ -7,11 +7,12 @@ import '../state/agent.dart';
 import 'common.dart';
 
 class DecisionCard extends StatefulWidget {
-  const DecisionCard({super.key, required this.session, required this.request, required this.onOpenRun});
+  const DecisionCard({super.key, required this.session, required this.request, this.onOpenRun});
 
   final AgentSession session;
   final OwnerRequest request;
-  final VoidCallback onOpenRun;
+  /// Opens the request's run; null on the run's own page.
+  final VoidCallback? onOpenRun;
 
   @override
   State<DecisionCard> createState() => _DecisionCardState();
@@ -65,7 +66,11 @@ class _DecisionCardState extends State<DecisionCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [Text(head.toUpperCase(), style: context.label), const Spacer(), LinkButton(l.openRun, onPressed: widget.onOpenRun)]),
+          Row(children: [
+            Text(head.toUpperCase(), style: context.label),
+            const Spacer(),
+            if (widget.onOpenRun != null) LinkButton(l.openRun, onPressed: widget.onOpenRun!),
+          ]),
           const SizedBox(height: 6),
           if (r.approval) ..._approval(context) else ..._questions(context),
         ],

@@ -80,7 +80,7 @@ class PageTitle extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(text, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+        Text(text, style: Theme.of(context).textTheme.headlineSmall),
         if (lede != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(lede!, style: TextStyle(color: context.tokens.muted))),
       ],
     );
@@ -146,4 +146,85 @@ class EmptyNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(text, style: TextStyle(color: context.tokens.muted)));
+}
+
+/// What a list shows while it loads: a small ring and a word, in the place the list will take.
+class LoadingNote extends StatelessWidget {
+  const LoadingNote({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: t.muted)),
+          const SizedBox(width: 10),
+          Text(context.l.loading, style: TextStyle(color: t.muted)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A problem in place of a list or a page: the message in bold (never a colour) and a way to try again.
+class ErrorNote extends StatelessWidget {
+  const ErrorNote(this.message, {super.key, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Flexible(child: Text(message, style: const TextStyle(fontWeight: FontWeight.w600))),
+          if (onRetry != null) ...[const SizedBox(width: 12), LinkButton(context.l.retry, onPressed: onRetry!)],
+        ],
+      ),
+    );
+  }
+}
+
+/// One item of a list on a line: a name in mono, what it is, and something at the end. The rows of every list page.
+class ItemRow extends StatelessWidget {
+  const ItemRow({super.key, required this.name, this.description = '', this.trailing, this.leading, this.onTap, this.nameWidth = 260});
+
+  final String name;
+  final String description;
+  final Widget? leading;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final double nameWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 10)],
+              SizedBox(
+                width: nameWidth,
+                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.mono.copyWith(fontSize: 13, color: t.text)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(description, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: t.muted))),
+              if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -156,6 +156,22 @@ void main() {
         await shot(tester, '$theme-settings');
       });
 
+      for (final (page, name) in [(AppPage.workspaces, 'workspaces'), (AppPage.skills, 'skills'), (AppPage.files, 'files')]) {
+        testWidgets(name, (tester) async {
+          final app = await start(tester, theme: theme);
+          app.go(page);
+          await shot(tester, '$theme-$name');
+        });
+      }
+
+      testWidgets('add a famulus', (tester) async {
+        final app = await start(tester, theme: theme);
+        app.go(AppPage.settings);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add a famulus').last);
+        await shot(tester, '$theme-add');
+      });
+
       testWidgets('welcome', (tester) async {
         await start(tester, theme: theme, empty: true);
         await shot(tester, '$theme-welcome');
