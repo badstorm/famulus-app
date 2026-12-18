@@ -68,11 +68,14 @@ void main() {
     await start(tester);
     expect(find.text('Settings'), findsNothing);
     expect(find.text('Impostazioni'), findsNothing);
+    expect(find.text('Notifications'), findsNothing);
+    expect(find.text('Log'), findsNothing);
     await tester.tap(find.byKey(const Key('settings-menu')));
     await tester.pumpAndSettle();
     expect(find.text('General'), findsOneWidget);
     expect(find.text('Modules'), findsOneWidget);
     expect(find.text('About'), findsOneWidget);
+    expect(find.text('Log'), findsOneWidget);
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
     expect(app.page, AppPage.modules);
@@ -98,6 +101,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.page, AppPage.settings);
     expect(find.text('Language'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('settings-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log'));
+    await tester.pumpAndSettle();
+    expect(app.page, AppPage.logs);
+    expect(find.text('No log lines.'), findsOneWidget);
   });
 
   testWidgets('skills are read, edited, created and deleted', (tester) async {
