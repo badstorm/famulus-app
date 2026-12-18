@@ -345,19 +345,18 @@ class _ModuleConfigFormState extends State<_ModuleConfigForm> {
   }
 }
 
-// Older cores sent ai.provider as free text without the list of harness modules: offer pi until they send the enum.
+// Older cores still send the model section without the harness choices or the derived fields hidden: fix it for them.
 Map<String, dynamic> _fieldSchema(ConfigSection section) {
   final properties = section.schema['properties'];
   if (section.section != 'ai' || properties is! Map) return section.schema;
-  final provider = properties['provider'];
-  if (provider is! Map || provider['enum'] is List) return section.schema;
-  return {
-    ...section.schema,
-    'properties': {
-      ...properties,
-      'provider': {...provider, 'enum': ['pi']},
-    },
-  };
+  final props = Map<String, dynamic>.from(properties);
+  final provider = props['provider'];
+  if (provider is Map && provider['enum'] is! List) props['provider'] = {...provider, 'enum': ['pi']};
+  for (final key in ['openai_provider_id', 'model_name']) {
+    final field = props[key];
+    if (field is Map && field['x-hidden'] != true) props[key] = {...field, 'x-hidden': true};
+  }
+  return {...section.schema, 'properties': props};
 }
 
 class _ModuleActionButton extends StatefulWidget {

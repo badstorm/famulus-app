@@ -115,7 +115,7 @@ class SchemaField extends StatelessWidget {
     final needed = [...?(schema['required'] as List?)?.map((e) => '$e')];
     final fields = [
       for (final MapEntry(key: k, value: s) in props.entries)
-        if (s is Map)
+        if (s is Map && s['x-hidden'] != true)
           SchemaField(
             key: ValueKey('$key/$k'),
             name: k,

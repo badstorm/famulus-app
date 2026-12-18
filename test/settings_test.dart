@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Runs'), findsOneWidget);
     expect(find.text('Model'), findsOneWidget);
     expect(find.text('Agent harness'), findsOneWidget);
-    expect(find.text('Default: pi'), findsOneWidget);
+    expect(find.text('pi'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
     expect(find.widgetWithText(TextField, 'pi'), findsNothing);
     await tester.tap(find.byType(DropdownButtonFormField<String>));
@@ -83,6 +83,14 @@ void main() {
     await tester.tap(find.text('pi').last);
     await tester.pumpAndSettle();
     expect(find.text('pi'), findsOneWidget);
+    expect(find.text('Provider id'), findsNothing);
+    expect(find.text('Model reference'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'https://models.example/v1'), 'https://other.example/v1');
+    await tester.tap(find.byKey(const ValueKey('save-section-ai')));
+    await tester.pumpAndSettle();
+    expect(anubi.saved['ai'], containsPair('openai_base_url', 'https://other.example/v1'));
+    expect(anubi.saved['ai'], containsPair('openai_provider_id', 'openai'));
+    expect(anubi.saved['ai'], containsPair('model_name', 'openai/qwen'));
 
     await tester.tap(find.text('imap'));
     await tester.pumpAndSettle();
