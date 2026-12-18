@@ -1,19 +1,104 @@
-// Settings: this app's own (language, theme), then the connected agent. The agent's configuration forms come next.
+// General settings: this app's language and theme, and the owner's password and device tokens.
 import 'package:material_ui/material_ui.dart';
 
+import '../api/models.dart';
 import '../app.dart';
 import '../brand/theme.dart';
 import '../state/agent.dart';
-import '../version.dart';
-import 'add_famulus.dart';
-import 'agent_settings.dart';
 import 'common.dart';
-import 'shell.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.session});
 
   final AgentSession session;
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  List<DeviceToken>? deviceList;
+  String? devicesError;
+  bool devicesLoading = true;
+  final currentPassword = TextEditingController();
+  final newPassword = TextEditingController();
+  bool changingPassword = false;
+  String? passwordError;
+
+  @override
+  void initState() {
+    super.initState();
+    loadDevices();
+  }
+
+  @override
+  void dispose() {
+    currentPassword.dispose();
+    newPassword.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadDevices() async {
+    setState(() {
+      devicesLoading = true;
+      devicesError = null;
+    });
+    try {
+      final got = await widget.session.api.tokens();
+      if (!mounted) return;
+      setState(() {
+        deviceList = got;
+        devicesLoading = false;
+      });
+    } catch (exc) {
+      if (!mounted) return;
+      setState(() {
+        devicesError = '$exc';
+        devicesLoading = false;
+      });
+    }
+  }
+
+  Future<void> changePassword() async {
+    final current = currentPassword.text;
+    final next = newPassword.text;
+    if (current.isEmpty || next.isEmpty) {
+      setState(() => passwordError = context.l.ownerPasswordLede);
+      return;
+    }
+    setState(() {
+      changingPassword = true;
+      passwordError = null;
+    });
+    try {
+      await widget.session.api.changePassword(current: current, password: next);
+      if (!mounted) return;
+      currentPassword.clear();
+      newPassword.clear();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l.passwordChanged)));
+    } catch (exc) {
+      if (mounted) setState(() => passwordError = '$exc');
+    } finally {
+      if (mounted) setState(() => changingPassword = false);
+    }
+  }
+
+  Future<void> revoke(DeviceToken token) async {
+    final before = deviceList;
+    setState(() {
+      deviceList = [
+        for (final t in before ?? const <DeviceToken>[]) t.id == token.id ? t.copyWith(revokedAt: DateTime.now()) : t,
+      ];
+    });
+    try {
+      await widget.session.api.revokeToken(token.id);
+    } catch (exc) {
+      if (mounted) {
+        setState(() => deviceList = before);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$exc')));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,11 +106,12 @@ class SettingsPage extends StatelessWidget {
     final t = context.tokens;
     final l = context.l;
     final s = app.settings;
+    final session = widget.session;
     return ListView(
       padding: const EdgeInsets.fromLTRB(32, 22, 32, 32),
       children: [
-        PageTitle(l.navSettings),
-        const SizedBox(height: 20),
+        PageTitle(l.settingsGeneral, lede: l.generalLede),
+        const SizedBox(height: 18),
         SectionLabel(l.thisApp),
         Text(l.thisAppLede, style: TextStyle(fontSize: 13, color: t.muted)),
         const SizedBox(height: 12),
@@ -50,8 +136,8 @@ class SettingsPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        SizedBox(
-          width: 504,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 504),
           child: Row(
             children: [
               Expanded(
@@ -71,55 +157,90 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 28),
-        SectionLabel(l.connectedFamuli, trailing: LinkButton(l.addFamulus, onPressed: () => showAddFamulus(context))),
-        for (final d in app.sessions)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
-            child: Row(
-              children: [
-                AgentInitial(name: d.agent.name, current: d == session),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 30),
+        SectionLabel(l.ownerPassword),
+        Text(l.ownerPasswordLede, style: TextStyle(fontSize: 13, color: t.muted)),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('current-password'),
+                controller: currentPassword,
+                obscureText: true,
+                decoration: InputDecoration(labelText: l.currentPassword),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('new-password'),
+                controller: newPassword,
+                obscureText: true,
+                decoration: InputDecoration(labelText: l.newPassword),
+              ),
+              if (passwordError != null) Padding(padding: const EdgeInsets.only(top: 8), child: ErrorNote(passwordError!)),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  key: const Key('change-password'),
+                  onPressed: changingPassword ? null : changePassword,
+                  child: Text(l.changePassword),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 30),
+        SectionLabel(l.devices),
+        Text(l.devicesLede, style: TextStyle(fontSize: 13, color: t.muted)),
+        const SizedBox(height: 6),
+        if (devicesLoading)
+          const LoadingNote()
+        else if (devicesError != null)
+          ErrorNote(devicesError!, onRetry: loadDevices)
+        else if ((deviceList ?? const <DeviceToken>[]).isEmpty)
+          EmptyNote(l.noDevices)
+        else
+          Column(
+            children: [
+              for (final token in deviceList!)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
+                  child: Row(
                     children: [
-                      Text(d.agent.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text([?d.agent.owner, d.agent.url].join(' · '), style: TextStyle(fontSize: 12, color: t.muted)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              [token.device, if (token.id == session.agent.tokenId) l.thisDevice].join(' · '),
+                              style: const TextStyle(fontWeight: FontWeight.w500),
+                            ),
+                            Text(
+                              [
+                                l.deviceCreated(timeLabel(context, token.createdAt)),
+                                if (token.revokedAt != null)
+                                  l.deviceRevoked(timeLabel(context, token.revokedAt!))
+                                else if (token.lastUsedAt != null)
+                                  l.deviceLastUsed(timeLabel(context, token.lastUsedAt!))
+                                else
+                                  l.deviceNeverUsed,
+                              ].join(' · '),
+                              style: TextStyle(fontSize: 12, color: t.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (token.active && token.id != session.agent.tokenId)
+                        LinkButton(l.revoke, onPressed: () => revoke(token)),
                     ],
                   ),
                 ),
-                Text(switch (d.connection) {
-                  Connection.connecting => l.stateConnecting,
-                  Connection.online => l.stateOnline,
-                  Connection.offline => l.stateOffline,
-                }, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                const SizedBox(width: 16),
-                TextButton(onPressed: () => app.removeAgent(d.agent.id), child: Text(l.remove)),
-              ],
-            ),
+            ],
           ),
-        const SizedBox(height: 32),
-        Row(
-          children: [
-            AgentInitial(name: session.agent.name, current: true, size: 26),
-            const SizedBox(width: 10),
-            Text(session.agent.name, style: Theme.of(context).textTheme.titleLarge),
-          ],
-        ),
-        const SizedBox(height: 14),
-        AgentSettings(key: ValueKey('agent-settings:${session.agent.id}'), session: session),
-        const SizedBox(height: 28),
-        SectionLabel(l.about),
-        Text(l.aboutLede(appVersion), style: TextStyle(fontSize: 13, color: t.muted)),
-        const SizedBox(height: 6),
-        for (final d in app.sessions)
-          if (d.status != null)
-            Text(
-              [l.agentVersion(d.agent.name, d.status!.version), ?d.status!.model].join(' · '),
-              style: context.mono,
-            ),
       ],
     );
   }

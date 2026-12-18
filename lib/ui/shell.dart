@@ -14,6 +14,8 @@ import 'home_page.dart';
 import 'notifications_page.dart';
 import 'lists_page.dart';
 import 'run_page.dart';
+import 'about_page.dart';
+import 'modules_page.dart';
 import 'settings_page.dart';
 
 class Shell extends StatelessWidget {
@@ -44,6 +46,8 @@ class Shell extends StatelessWidget {
                       AppPage.workspaces => WorkspacesPage(key: ValueKey('workspaces:${session.agent.id}'), session: session),
                       AppPage.skills => SkillsPage(session: session),
                       AppPage.settings => SettingsPage(session: session),
+                      AppPage.modules => ModulesPage(session: session),
+                      AppPage.about => AboutPage(session: session),
                       AppPage.notifications => NotificationsPage(session: session),
                       AppPage.logs => LogsPage(session: session),
                       AppPage.consultations => ConsultationsPage(session: session),
@@ -72,6 +76,7 @@ class TopBar extends StatefulWidget {
 
 class _TopBarState extends State<TopBar> {
   final search = TextEditingController();
+  final notificationsMenu = MenuController();
 
   @override
   void didUpdateWidget(TopBar old) {
@@ -129,35 +134,77 @@ class _TopBarState extends State<TopBar> {
             ),
           ),
           const Spacer(),
-          SizedBox(
-            width: 120,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                key: const Key('notifications-bell'),
-                tooltip: l.navNotifications,
-                onPressed: () => app.go(AppPage.notifications),
-                icon: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(Icons.notifications_none, size: 21, color: session.unread > 0 ? t.text : t.muted),
-                    if (session.unread > 0)
-                      Positioned(
-                        right: -6,
-                        top: -4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
-                          child: Text(
-                            session.unread > 99 ? '99+' : '${session.unread}',
-                            style: TextStyle(color: t.bg, fontSize: 10, fontWeight: FontWeight.w700, height: 1.5),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MenuAnchor(
+                controller: notificationsMenu,
+                alignmentOffset: const Offset(-380, 6),
+                style: MenuStyle(
+                  backgroundColor: WidgetStatePropertyAll(t.panel),
+                  surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+                  elevation: WidgetStatePropertyAll(6),
+                  padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                  shape: WidgetStatePropertyAll(
+                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: t.line)),
+                  ),
+                ),
+                menuChildren: [NotificationsMenu(session: session, onClose: notificationsMenu.close)],
+                builder: (context, controller, child) => IconButton(
+                  key: const Key('notifications-bell'),
+                  tooltip: l.navNotifications,
+                  onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(Icons.notifications_none, size: 21, color: session.unread > 0 ? t.text : t.muted),
+                      if (session.unread > 0)
+                        Positioned(
+                          right: -6,
+                          top: -4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
+                            child: Text(
+                              session.unread > 99 ? '99+' : '${session.unread}',
+                              style: TextStyle(color: t.bg, fontSize: 10, fontWeight: FontWeight.w700, height: 1.5),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+              PopupMenuButton<String>(
+                key: const Key('settings-menu'),
+                tooltip: l.navSettings,
+                offset: const Offset(0, 40),
+                onSelected: (choice) => app.go(switch (choice) {
+                  'modules' => AppPage.modules,
+                  'about' => AppPage.about,
+                  _ => AppPage.settings,
+                }),
+                itemBuilder: (context) => [
+                  PopupMenuItem<String>(
+                    value: 'general',
+                    child: Row(children: [Icon(Icons.tune, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsGeneral)]),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'modules',
+                    child: Row(children: [Icon(Icons.extension_outlined, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsModules)]),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'about',
+                    child: Row(children: [Icon(Icons.info_outline, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsAbout)]),
+                  ),
+                ],
+                icon: Icon(
+                  Icons.settings_outlined,
+                  size: 21,
+                  color: const {AppPage.settings, AppPage.modules, AppPage.about}.contains(app.section) ? t.text : t.muted,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -184,7 +231,7 @@ class AgentMenu extends StatelessWidget {
           PopupMenuItem<String>(
             value: s.agent.id,
             child: SizedBox(
-              width: 300,
+              width: 320,
               child: Row(
                 children: [
                   AgentInitial(name: s.agent.name, current: s == session),
@@ -200,6 +247,15 @@ class AgentMenu extends StatelessWidget {
                     ),
                   ),
                   if (s.pendingCount > 0) Text(l.toDecideCount(s.pendingCount), style: TextStyle(fontSize: 12, color: t.muted)),
+                  IconButton(
+                    key: ValueKey('remove-famulus-${s.agent.id}'),
+                    tooltip: l.remove,
+                    icon: Icon(Icons.delete_outline, size: 18, color: t.muted),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      app.removeAgent(s.agent.id);
+                    },
+                  ),
                 ],
               ),
             ),
@@ -269,7 +325,6 @@ class Sidebar extends StatelessWidget {
       (AppPage.files, Icons.description_outlined, l.navFiles),
       (AppPage.workspaces, Icons.folder_outlined, l.navWorkspaces),
       (AppPage.skills, Icons.menu_book_outlined, l.navSkills),
-      (AppPage.settings, Icons.tune, l.navSettings),
       (AppPage.notifications, Icons.notifications_none, l.navNotifications),
       (AppPage.logs, Icons.terminal, l.navLogs),
       (AppPage.consultations, Icons.cloud_outlined, l.navConsultations),

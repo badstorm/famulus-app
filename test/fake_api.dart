@@ -50,6 +50,13 @@ class FakeAgent {
   final List<(String, String, Object?)> actions = [];
   int restarts = 0;
   Map<String, dynamic> config = {
+    'ai': {
+      'provider': 'pi',
+      'openai_base_url': 'https://models.example/v1',
+      'openai_model_id': 'qwen',
+      'openai_provider_id': 'openai',
+      'model_name': 'openai/qwen',
+    },
     'identity': {'name': 'Anubi', 'owner': 'BadStorm'},
     'workspaces_dir': '/data/workspaces',
     'mail': {'host': 'imap.example.com', 'user': 'developer@badstorm.xyz', 'password': '***', 'ignore_senders': ['noreply@example.com']},
@@ -208,6 +215,12 @@ class FakeApi implements AgentApi {
   @override
   Future<List<ModuleInfo>> modules() async => [
         ModuleInfo.fromJson({
+          'name': 'database',
+          'description': 'The SQLite database',
+          'loaded': true,
+          'health': {'state': 'ok'},
+        }),
+        ModuleInfo.fromJson({
           'name': 'imap',
           'description': 'Reads the mailbox',
           'loaded': true,
@@ -247,6 +260,20 @@ class FakeApi implements AgentApi {
           'schema': {'type': 'string', 'title': 'Folder'},
         }),
         ConfigSection.fromJson({
+          'section': 'ai',
+          'title': 'Model',
+          'schema': {
+            'type': 'object',
+            'properties': {
+              'provider': {'type': 'string', 'title': 'Agent harness', 'default': 'pi', 'enum': ['pi']},
+              'openai_base_url': {'type': 'string', 'title': 'Server URL'},
+              'openai_model_id': {'type': 'string', 'title': 'Model id'},
+              'openai_provider_id': {'type': 'string', 'title': 'Provider id'},
+              'model_name': {'type': 'string', 'title': 'Model reference'},
+            },
+          },
+        }),
+        ConfigSection.fromJson({
           'section': 'identity',
           'title': 'Identity',
           'schema': {
@@ -265,7 +292,7 @@ class FakeApi implements AgentApi {
           'schema': {
             'type': 'object',
             'properties': {
-              'host': {'type': 'string', 'title': 'IMAP host'},
+              'host': {'type': 'string', 'title': 'IMAP host', 'description': 'The IMAP server address'},
               'user': {'type': 'string', 'title': 'User'},
               'password': {'type': 'string', 'title': 'Password', 'writeOnly': true},
               'tls': {'type': 'boolean', 'title': 'TLS', 'default': true},

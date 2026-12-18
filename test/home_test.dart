@@ -75,7 +75,9 @@ void main() {
     await start(tester, language: 'it');
     expect(find.text('DA DECIDERE · 1'), findsOneWidget);
     expect(find.text('Approva'), findsOneWidget);
-    await tester.tap(find.text('Impostazioni'));
+    await tester.tap(find.byKey(const Key('settings-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Generali'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('language')));
     await tester.pumpAndSettle();
@@ -200,6 +202,20 @@ void main() {
     expect(app.page, AppPage.activity);
     expect(find.text('What is 17 times 23?'), findsOneWidget);
     expect(find.text('Summary of the week'), findsNothing);
+  });
+
+  testWidgets('the famulus menu removes a famulus with the trash button', (tester) async {
+    await start(tester);
+    expect(app.sessions, hasLength(2));
+    await tester.tap(find.byTooltip('Your famuli'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('remove-famulus-KEY-M')));
+    await tester.pumpAndSettle();
+    expect(app.sessions.map((s) => s.agent.id), ['KEY-A']);
+    expect(app.current!.agent.name, 'Anubi');
+    await tester.tap(find.byTooltip('Your famuli'));
+    await tester.pumpAndSettle();
+    expect(find.text('Minerva'), findsNothing);
   });
 
   testWidgets('recent files on the home leave logs out', (tester) async {

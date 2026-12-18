@@ -10,7 +10,7 @@ import 'agent.dart';
 import 'notifier.dart';
 import 'storage.dart';
 
-enum AppPage { home, activity, files, workspaces, skills, settings, notifications, logs, consultations, run }
+enum AppPage { home, activity, files, workspaces, skills, settings, modules, about, notifications, logs, consultations, run }
 
 /// Why an agent could not be added.
 enum AddAgentError { wrongPassword, defaultPassword, unreachable, alreadyAdded, tooMany, other }

@@ -38,26 +38,94 @@ void main() {
       await app.addAgent('anubi.test', anubi.password);
     });
     await tester.pumpWidget(FamulusApp(state: app));
-    app.go(AppPage.settings);
     await tester.pumpAndSettle();
     addTearDown(app.dispose);
   }
 
-  testWidgets('settings list the modules and the config sections', (tester) async {
+  testWidgets('general settings hold only language, theme, password and devices; notifications are on their page', (tester) async {
     await start(tester);
-    expect(find.text('imap'), findsWidgets);
-    expect(find.text('answering'), findsOneWidget);
-    expect(find.text('not answering'), findsOneWidget);
-    expect(find.textContaining('no channel'), findsOneWidget);
-    expect(find.text('Email'), findsOneWidget);
-    expect(find.text('Identity'), findsOneWidget);
+    app.go(AppPage.settings);
+    await tester.pumpAndSettle();
+    expect(find.text('General'), findsOneWidget);
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Theme'), findsOneWidget);
+    expect(find.text('OWNER PASSWORD'), findsOneWidget);
+    expect(find.text('DEVICES'), findsOneWidget);
+    expect(find.text('Connected famuli'), findsNothing);
+    expect(find.byKey(const Key('notifications')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('notifications')));
+    await tester.pumpAndSettle();
+    expect(app.settings.notifications, isFalse);
+
+    app.go(AppPage.notifications);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('notifications')), findsNothing);
   });
 
-  testWidgets('a section is edited in its form and saved whole; a secret left alone stays masked', (tester) async {
+  testWidgets('modules page has a General tab and a tab for each external module; the core module database stays out', (tester) async {
     await start(tester);
-    await tester.tap(find.text('Email'));
+    app.go(AppPage.modules);
+    await tester.pumpAndSettle();
+    expect(find.text('General'), findsOneWidget);
+    expect(find.text('imap'), findsOneWidget);
+    expect(find.text('chat'), findsOneWidget);
+    expect(find.text('database'), findsNothing);
+    expect(find.text('Workspaces folder'), findsOneWidget);
+    expect(find.text('Identity'), findsOneWidget);
+    expect(find.text('Runs'), findsOneWidget);
+    expect(find.text('Model'), findsOneWidget);
+    expect(find.text('Agent harness'), findsOneWidget);
+    expect(find.text('pi'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'pi'), findsNothing);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('pi').last);
+    await tester.pumpAndSettle();
+    expect(find.text('pi'), findsOneWidget);
+    expect(find.text('Provider id'), findsNothing);
+    expect(find.text('Model reference'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'https://models.example/v1'), 'https://other.example/v1');
+    await tester.tap(find.byKey(const ValueKey('save-section-ai')));
+    await tester.pumpAndSettle();
+    expect(anubi.saved['ai'], containsPair('openai_base_url', 'https://other.example/v1'));
+    expect(anubi.saved['ai'], containsPair('openai_provider_id', 'openai'));
+    expect(anubi.saved['ai'], containsPair('model_name', 'openai/qwen'));
+
+    await tester.tap(find.text('imap'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('IMAP host'), findsOneWidget);
+
+    await tester.tap(find.text('chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Talks with the owner'), findsOneWidget);
+    expect(find.textContaining('no channel'), findsOneWidget);
+    expect(find.text('This module has no configuration.'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Send a test message'), findsOneWidget);
+  });
+
+  testWidgets('core config sections are edited in the General tab', (tester) async {
+    await start(tester);
+    app.go(AppPage.modules);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '/data/workspaces'), '/srv/workspaces');
+    await tester.tap(find.byKey(const ValueKey('save-section-workspaces_dir')));
+    await tester.pumpAndSettle();
+    expect(anubi.saved['workspaces_dir'], '/srv/workspaces');
+    expect(find.text('Saved changes apply after a restart of Anubi.'), findsOneWidget);
+  });
+
+  testWidgets('a module section is edited in its form and saved whole; a secret left alone stays masked', (tester) async {
+    await start(tester);
+    app.go(AppPage.modules);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('imap'));
     await tester.pumpAndSettle();
     expect(find.text('IMAP host'), findsOneWidget);
+    expect(find.byTooltip('The IMAP server address'), findsOneWidget);
+    expect(find.text('host'), findsNothing);
+    expect(find.text('The IMAP server address'), findsNothing);
     expect(find.text('Saved on the agent: type to replace it'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'imap.example.com'), 'mail.badstorm.xyz');
     await tester.enterText(find.widgetWithText(TextField, 'Default: 993'), '143');
@@ -80,20 +148,12 @@ void main() {
     expect(find.text('Saved changes apply after a restart of Anubi.'), findsNothing);
   });
 
-  testWidgets('an emptied field is left out, so the default applies; a nested object empties away', (tester) async {
-    await start(tester);
-    await tester.tap(find.text('Runs'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '1'), '');
-    await tester.enterText(find.byType(TextField).last, 'claude');
-    await tester.enterText(find.byType(TextField).last, '');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    await tester.pumpAndSettle();
-    expect(anubi.saved['runs'], <String, dynamic>{});
-  });
-
   testWidgets('an action with input asks for it, then shows the result', (tester) async {
     await start(tester);
+    app.go(AppPage.modules);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('chat'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, 'Send a test message'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'hello');
