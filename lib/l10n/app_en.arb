@@ -386,4 +386,6 @@
   "windowMaximize": "Maximize",
   "windowRestore": "Restore",
   "windowClose": "Close"
+,
+  "notificationsSeeAll": "See all notifications"
 }

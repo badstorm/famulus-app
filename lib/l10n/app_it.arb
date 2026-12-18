@@ -188,4 +188,6 @@
   "windowMaximize": "Ingrandisci",
   "windowRestore": "Ripristina",
   "windowClose": "Chiudi"
+,
+  "notificationsSeeAll": "Vedi tutte le notifiche"
 }
