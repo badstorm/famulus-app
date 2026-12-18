@@ -226,6 +226,26 @@ void main() {
         await shot(tester, '$theme-add');
       });
 
+      testWidgets('famulus settings', (tester) async {
+        final app = await start(tester, theme: theme);
+        app.go(AppPage.settings);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('CONFIGURATION'));
+        await shot(tester, '$theme-settings-famulus');
+      });
+
+      testWidgets('config section', (tester) async {
+        final app = await start(tester, theme: theme);
+        app.go(AppPage.settings);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Email'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Email'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('IMAP host'));
+        await shot(tester, '$theme-config-section');
+      });
+
       testWidgets('welcome', (tester) async {
         await start(tester, theme: theme, empty: true);
         await shot(tester, '$theme-welcome');

@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../api/client.dart';
+import '../api/models.dart';
 import 'agent.dart';
+import 'notifier.dart';
 import 'storage.dart';
 
 enum AppPage { home, activity, files, workspaces, skills, settings, run }
@@ -23,11 +25,12 @@ class AddAgentFailure implements Exception {
 }
 
 class AppSettings {
-  const AppSettings({this.language = 'system', this.theme = 'system'});
+  const AppSettings({this.language = 'system', this.theme = 'system', this.notifications = true});
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
         language: const ['system', 'en', 'it'].contains(j['language']) ? j['language'] as String : 'system',
         theme: const ['system', 'dark', 'light'].contains(j['theme']) ? j['theme'] as String : 'system',
+        notifications: j['notifications'] != false,
       );
 
   /// system, en or it.
@@ -36,21 +39,35 @@ class AppSettings {
   /// system, dark or light.
   final String theme;
 
+  /// The system's notifications for questions, approvals and the end of the owner's own tasks.
+  final bool notifications;
+
+  AppSettings copyWith({String? language, String? theme, bool? notifications}) => AppSettings(
+        language: language ?? this.language,
+        theme: theme ?? this.theme,
+        notifications: notifications ?? this.notifications,
+      );
+
   Locale? get locale => language == 'system' ? null : Locale(language);
 
   ThemeMode get themeMode => switch (theme) { 'dark' => ThemeMode.dark, 'light' => ThemeMode.light, _ => ThemeMode.system };
 
-  Map<String, dynamic> toJson() => {'language': language, 'theme': theme};
+  Map<String, dynamic> toJson() => {'language': language, 'theme': theme, 'notifications': notifications};
 }
 
 class AppState extends ChangeNotifier {
-  AppState({required this.storage, required this.secrets, required this.connector, String? deviceName})
-      : deviceName = deviceName ?? _defaultDevice();
+  AppState({required this.storage, required this.secrets, required this.connector, String? deviceName, Notifier? notifier})
+      : deviceName = deviceName ?? _defaultDevice(),
+        notifier = notifier ?? SilentNotifier();
 
   final AppStorage storage;
   final SecretStore secrets;
   final AgentConnector connector;
   final String deviceName;
+  final Notifier notifier;
+
+  /// Whether the app is the window in front: then it shows what happens, and the system does not notify.
+  bool focused = true;
 
   AppSettings settings = const AppSettings();
   final List<AgentSession> sessions = [];
@@ -88,6 +105,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> load() async {
     settings = AppSettings.fromJson(await storage.read('settings'));
+    await notifier.init(openNotification);
     final saved = await storage.read('agents');
     for (final d in (saved['agents'] as List? ?? const [])) {
       final agent = Agent.fromJson(d as Map<String, dynamic>);
@@ -103,6 +121,7 @@ class AppState extends ChangeNotifier {
   AgentSession _attach(Agent agent, String token) {
     final session = AgentSession(agent, connector.open(agent.url, token));
     session.onIdentity = (_) => _saveAgents();
+    session.onEvent = _notify;
     session.addListener(notifyListeners);
     sessions.add(session);
     session.start();
@@ -113,6 +132,36 @@ class AppState extends ChangeNotifier {
         'current': currentId,
         'agents': [for (final s in sessions) s.agent.toJson()],
       });
+
+  /// What the owner hears of while the app is behind: a question or an approval, and the end of a task they gave
+  /// from this app (a run requested with this app's token).
+  void _notify(AgentSession session, String name, Map<String, dynamic> data) {
+    if (!settings.notifications || focused) return;
+    final who = session.agent.name;
+    if (name == 'run.request' && data['request'] is Map) {
+      final request = OwnerRequest.fromJson(Map<String, dynamic>.from(data['request'] as Map));
+      final question = request.questions.isEmpty ? request.message : request.questions.first.question;
+      notifier.show(request.id, who, question, '${session.agent.id}:${request.runId}');
+    }
+    if (name == 'run.finished' && data['run'] is Map) {
+      final run = Map<String, dynamic>.from(data['run'] as Map);
+      final tokenId = session.agent.tokenId;
+      if (tokenId == null || run['requester'] != 'device:$tokenId') return;
+      final r = Run.fromJson(run);
+      notifier.show(1000000 + r.id, who, '${r.headline} · ${r.status.name}', '${session.agent.id}:${r.id}');
+    }
+  }
+
+  /// A click on a notification: the agent and the run it is about.
+  void openNotification(String payload) {
+    final cut = payload.lastIndexOf(':');
+    if (cut < 0) return;
+    final id = payload.substring(0, cut);
+    final runId = int.tryParse(payload.substring(cut + 1));
+    if (!sessions.any((s) => s.agent.id == id)) return;
+    select(id);
+    if (runId != null && runId > 0) openRun(runId);
+  }
 
   Future<void> setSettings(AppSettings value) async {
     settings = value;

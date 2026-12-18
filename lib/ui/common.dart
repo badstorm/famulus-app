@@ -215,7 +215,7 @@ class ItemRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: 10)],
               SizedBox(

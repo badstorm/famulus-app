@@ -53,6 +53,20 @@ abstract class AgentApi {
   /// One folder of a workspace ('' is the workspace itself).
   Future<List<WorkspaceFile>> folder(int workspaceId, String path);
   Future<List<int>> download(int workspaceId, String path);
+
+  /// The installed modules, with their health, config section and actions.
+  Future<List<ModuleInfo>> modules();
+
+  /// Runs a module's action; its result as the module gives it.
+  Future<Object?> runAction(String module, String action, {Object? input});
+
+  /// Every config section with its JSON Schema, and the values (secrets masked).
+  Future<List<ConfigSection>> configSchema();
+  Future<Map<String, dynamic>> config();
+
+  /// Writes one section, validated by the agent; it applies after a restart.
+  Future<void> saveSection(String section, Object? value);
+  Future<void> restart();
   Future<void> revokeToken(int id);
 
   /// The agent's live events; the stream ends when the connection drops.
@@ -114,7 +128,11 @@ Map<String, dynamic> _decode(http.Response res) {
     body = null;
   }
   if (res.statusCode >= 400) {
-    final message = body is Map && body['error'] != null ? '${body['error']}' : res.reasonPhrase ?? 'error';
+    var message = body is Map && body['error'] != null ? '${body['error']}' : res.reasonPhrase ?? 'error';
+    // A config section that does not validate: one message per problem.
+    if (body is Map && body['errors'] is List && (body['errors'] as List).isNotEmpty) {
+      message = '$message: ${(body['errors'] as List).join('; ')}';
+    }
     throw ApiException(res.statusCode, message);
   }
   if (body is! Map<String, dynamic>) throw ApiException(res.statusCode, 'not a Famulus agent (no JSON answer)');
@@ -249,6 +267,31 @@ class HttpAgentApi implements AgentApi {
   Future<List<NamedItem>> skills() async => _list(await _get('/skills'), 'skills')
       .map((s) => NamedItem('${s['name']}', '${s['description'] ?? ''}'))
       .toList();
+
+  @override
+  Future<List<ModuleInfo>> modules() async => _list(await _get('/modules'), 'modules').map(ModuleInfo.fromJson).toList();
+
+  @override
+  Future<Object?> runAction(String module, String action, {Object? input}) async {
+    final body = await _post('/modules/${Uri.encodeComponent(module)}/actions/${Uri.encodeComponent(action)}', {'input': ?input});
+    return body['result'];
+  }
+
+  @override
+  Future<List<ConfigSection>> configSchema() async => _list(await _get('/config/schema'), 'sections').map(ConfigSection.fromJson).toList();
+
+  @override
+  Future<Map<String, dynamic>> config() => _get('/config');
+
+  @override
+  Future<void> saveSection(String section, Object? value) async {
+    await _send(() => _http.put(_uri('/config/${Uri.encodeComponent(section)}'), headers: _headers, body: jsonEncode({'value': value})));
+  }
+
+  @override
+  Future<void> restart() async {
+    await _post('/restart', const {});
+  }
 
   @override
   Future<void> revokeToken(int id) async {
