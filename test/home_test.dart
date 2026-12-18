@@ -201,4 +201,28 @@ void main() {
     expect(find.text('What is 17 times 23?'), findsOneWidget);
     expect(find.text('Summary of the week'), findsNothing);
   });
+
+  testWidgets('recent files on the home leave logs out', (tester) async {
+    await start(tester);
+    final at = DateTime.now();
+    anubi.files.addAll([
+      RecentFile(
+        file: WorkspaceFile(path: 'report.pdf', name: 'report.pdf', size: 2048, modifiedAt: at),
+        runId: 2,
+        runTitle: 'What is 17 times 23?',
+        workspace: const Workspace(id: 3, key: 'chat', name: 'chat'),
+      ),
+      RecentFile(
+        file: WorkspaceFile(path: 'download-1.log', name: 'download-1.log', size: 17, modifiedAt: at),
+        runId: 2,
+        runTitle: 'What is 17 times 23?',
+        workspace: const Workspace(id: 3, key: 'chat', name: 'chat'),
+      ),
+    ]);
+    await app.current!.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('report.pdf'), findsOneWidget);
+    expect(find.text('download-1.log'), findsNothing);
+  });
+
 }
