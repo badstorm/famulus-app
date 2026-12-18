@@ -13,6 +13,7 @@ class DesktopLifecycle {
   static TrayIcon? _tray;
   static final List<Object> _keepAlive = [];
   static bool _quitting = false;
+  static bool _trayReady = false;
 
   /// Hides the native title bar (except on macOS) and makes closing the window hide it instead of quitting.
   static Future<void> startWindow() async {
@@ -25,7 +26,8 @@ class DesktopLifecycle {
         window.isWindowControlButtonsVisible = false;
       }
       _keepAlive.add(window.addListener((event) {
-        if (event is wm.WindowCloseRequestedEvent && !_quitting) {
+        // Without a usable tray, closing must still close the app instead of hiding it forever.
+        if (event is wm.WindowCloseRequestedEvent && !_quitting && _trayReady) {
           event.request.cancel();
           window.hide();
         }
@@ -75,7 +77,7 @@ class DesktopLifecycle {
       _keepAlive.add(icon.addListener((event) {
         if (event is TrayIconClickedEvent || event is TrayIconDoubleClickedEvent) show();
       }));
-      icon.setVisible(true);
+      _trayReady = icon.setVisible(true);
     } catch (_) {}
   }
 
