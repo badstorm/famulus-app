@@ -184,5 +184,10 @@
   "ownerLabel": "Proprietario",
   "modelLabel": "Modello",
   "coreTab": "Generale",
+  "windowMinimize": "Riduci a icona",
+  "windowMaximize": "Ingrandisci",
+  "windowRestore": "Ripristina",
+  "windowClose": "Chiudi"
+,
   "notificationsSeeAll": "Vedi tutte le notifiche"
 }

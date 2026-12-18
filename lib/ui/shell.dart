@@ -1,5 +1,8 @@
 // The window: the top bar with the agent menu, the sidebar of the agent in view, and its page.
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart' as wm;
 
 import '../app.dart';
 import '../brand/logo.dart';
@@ -27,7 +30,7 @@ class Shell extends StatelessWidget {
     final session = app.current;
     if (!app.loaded) return const Scaffold(body: SizedBox.shrink());
     if (session == null) return const Scaffold(body: Welcome());
-    return Scaffold(
+    final shell = Scaffold(
       body: Column(
         children: [
           TopBar(app: app, session: session),
@@ -61,8 +64,11 @@ class Shell extends StatelessWidget {
         ],
       ),
     );
+    return _customTitleBar ? wm.DragToResizeArea(child: shell) : shell;
   }
 }
+
+bool get _customTitleBar => Platform.isLinux || Platform.isWindows;
 
 class TopBar extends StatefulWidget {
   const TopBar({super.key, required this.app, required this.session});
@@ -98,10 +104,9 @@ class _TopBarState extends State<TopBar> {
     final t = context.tokens;
     final l = context.l;
     final elsewhere = app.pendingElsewhere;
-    return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(color: t.panel, border: Border(bottom: BorderSide(color: t.line))),
+    final custom = _customTitleBar;
+    final bar = Padding(
+      padding: EdgeInsets.only(left: 16, right: custom ? 6 : 16),
       child: Row(
         children: [
           // The mark keeps a quarter of its height clear on every side.
@@ -204,9 +209,170 @@ class _TopBarState extends State<TopBar> {
                   color: const {AppPage.settings, AppPage.modules, AppPage.about}.contains(app.section) ? t.text : t.muted,
                 ),
               ),
+              if (custom) ...[
+                const SizedBox(width: 4),
+                const _WindowControls(),
+              ],
             ],
           ),
         ],
+      ),
+    );
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(color: t.panel, border: Border(bottom: BorderSide(color: t.line))),
+      child: custom
+          ? Stack(
+              children: [
+                Positioned.fill(child: wm.DragToMoveArea(child: const SizedBox.expand())),
+                bar,
+              ],
+            )
+          : bar,
+    );
+  }
+}
+
+class _WindowControls extends StatefulWidget {
+  const _WindowControls();
+
+  @override
+  State<_WindowControls> createState() => _WindowControlsState();
+}
+
+class _WindowControlsState extends State<_WindowControls> {
+  wm.Window? _window;
+  wm.ListenerId? _listener;
+  bool _maximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      final window = wm.WindowManager.instance.getCurrent();
+      _window = window;
+      if (window != null) {
+        _maximized = window.isMaximized;
+        _listener = window.addListener(_onWindowEvent);
+      }
+    } catch (_) {}
+  }
+
+  void _onWindowEvent(wm.WindowEvent event) {
+    if (event is wm.WindowMaximizedEvent || event is wm.WindowRestoredEvent) {
+      if (mounted) setState(() => _maximized = _window?.isMaximized ?? false);
+    }
+  }
+
+  @override
+  void dispose() {
+    final window = _window;
+    final listener = _listener;
+    if (window != null && listener != null) {
+      try {
+        window.removeListener(listener);
+      } catch (_) {}
+    }
+    super.dispose();
+  }
+
+  wm.Window? _target() {
+    try {
+      return _window ?? wm.WindowManager.instance.getCurrent();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _act(void Function(wm.Window window) action) {
+    final window = _target();
+    if (window == null) return;
+    try {
+      action(window);
+    } catch (_) {}
+  }
+
+  void _toggleMaximize() {
+    final window = _target();
+    if (window == null) return;
+    try {
+      if (window.isMaximized) {
+        window.unmaximize();
+      } else {
+        window.maximize();
+      }
+      if (mounted) setState(() => _maximized = window.isMaximized);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _WindowButton(
+          key: const Key('window-minimize'),
+          tooltip: l.windowMinimize,
+          icon: Icons.remove,
+          onTap: () => _act((w) => w.minimize()),
+        ),
+        _WindowButton(
+          key: const Key('window-maximize'),
+          tooltip: _maximized ? l.windowRestore : l.windowMaximize,
+          icon: _maximized ? Icons.filter_none : Icons.crop_square,
+          iconSize: 15,
+          onTap: _toggleMaximize,
+        ),
+        _WindowButton(
+          key: const Key('window-close'),
+          tooltip: l.windowClose,
+          icon: Icons.close,
+          onTap: () => _act((w) => w.close()),
+        ),
+      ],
+    );
+  }
+}
+
+class _WindowButton extends StatefulWidget {
+  const _WindowButton({super.key, required this.tooltip, required this.icon, required this.onTap, this.iconSize = 16});
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+  final double iconSize;
+
+  @override
+  State<_WindowButton> createState() => _WindowButtonState();
+}
+
+class _WindowButtonState extends State<_WindowButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 100),
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: _hover ? t.panel2 : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(widget.icon, size: widget.iconSize, color: _hover ? t.text : t.muted),
+          ),
+        ),
       ),
     );
   }
