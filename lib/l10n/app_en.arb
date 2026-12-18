@@ -381,5 +381,9 @@
   "instanceId": "Instance",
   "ownerLabel": "Owner",
   "modelLabel": "Model",
-  "coreTab": "General"
+  "coreTab": "General",
+  "windowMinimize": "Minimize",
+  "windowMaximize": "Maximize",
+  "windowRestore": "Restore",
+  "windowClose": "Close"
 }

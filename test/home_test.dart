@@ -180,4 +180,15 @@ void main() {
     expect(find.text('Minerva'), findsNothing);
   });
 
+
+  testWidgets('the top bar has the custom window controls', (tester) async {
+    await start(tester);
+    expect(find.byKey(const Key('window-minimize')), findsOneWidget);
+    expect(find.byKey(const Key('window-maximize')), findsOneWidget);
+    expect(find.byKey(const Key('window-close')), findsOneWidget);
+    expect(find.byTooltip('Minimize'), findsOneWidget);
+    expect(find.byTooltip('Maximize'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsOneWidget);
+  });
+
 }
