@@ -74,6 +74,9 @@ class AgentSession extends ChangeNotifier {
   /// A live event, as it comes: for notifications.
   void Function(AgentSession session, String name, Map<String, dynamic> data)? onEvent;
 
+  /// A config section was saved: it applies after a restart of the agent.
+  bool restartPending = false;
+
   /// Older runs are loaded on request (the activity's "more"); false once the first run is reached.
   bool hasOlder = true;
 
@@ -188,6 +191,20 @@ class AgentSession extends ChangeNotifier {
   Future<void> cancel(int runId) async {
     await api.cancelRun(runId);
     await refresh();
+  }
+
+  Future<void> saveSection(String section, Object? value) async {
+    await api.saveSection(section, value);
+    restartPending = true;
+    notifyListeners();
+  }
+
+  /// The agent restarts after answering; its events drop and the session reconnects.
+  Future<void> restart() async {
+    await api.restart();
+    restartPending = false;
+    connection = Connection.connecting;
+    notifyListeners();
   }
 
   /// The next page of older runs.

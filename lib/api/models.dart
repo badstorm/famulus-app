@@ -380,3 +380,66 @@ String sizeLabel(int bytes) {
   if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
+
+/// A module of the agent (`GET /modules`).
+class ModuleInfo {
+  const ModuleInfo({required this.name, required this.description, required this.loaded, required this.health, this.configSection, this.actions = const []});
+
+  factory ModuleInfo.fromJson(Map<String, dynamic> j) => ModuleInfo(
+        name: _str(j['name']),
+        description: _str(j['description']),
+        loaded: j['loaded'] != false,
+        health: ModuleHealth.fromJson(j),
+        configSection: j['configSection'] as String?,
+        actions: [for (final a in (j['actions'] as List? ?? const [])) ModuleAction.fromJson(a as Map<String, dynamic>)],
+      );
+
+  final String name;
+  final String description;
+
+  /// False: installed but off, until its config section is set.
+  final bool loaded;
+  final ModuleHealth health;
+  final String? configSection;
+  final List<ModuleAction> actions;
+}
+
+class ModuleAction {
+  const ModuleAction({required this.name, required this.title, this.description, this.input});
+
+  factory ModuleAction.fromJson(Map<String, dynamic> j) => ModuleAction(
+        name: _str(j['name']),
+        title: _str(j['title']).isEmpty ? _str(j['name']) : _str(j['title']),
+        description: j['description'] as String?,
+        input: j['input'] is Map ? Map<String, dynamic>.from(j['input'] as Map) : null,
+      );
+
+  final String name;
+  final String title;
+  final String? description;
+
+  /// JSON Schema of its input; null when it takes none.
+  final Map<String, dynamic>? input;
+}
+
+/// A section of the config file with its JSON Schema (`GET /config/schema`).
+class ConfigSection {
+  const ConfigSection({required this.section, required this.title, required this.schema, this.description, this.module});
+
+  factory ConfigSection.fromJson(Map<String, dynamic> j) => ConfigSection(
+        section: _str(j['section']),
+        title: _str(j['title']).isEmpty ? _str(j['section']) : _str(j['title']),
+        description: j['description'] as String?,
+        module: j['module'] as String?,
+        schema: j['schema'] is Map ? Map<String, dynamic>.from(j['schema'] as Map) : const {},
+      );
+
+  /// The top-level key of the config file.
+  final String section;
+  final String title;
+  final String? description;
+
+  /// The module that declares it; null for the core's.
+  final String? module;
+  final Map<String, dynamic> schema;
+}

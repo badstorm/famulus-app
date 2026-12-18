@@ -270,5 +270,43 @@
         "type": "String"
       }
     }
-  }
+  },
+  "secretKept": "Saved on the agent: type to replace it",
+  "defaultValue": "Default: {value}",
+  "@defaultValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "onePerLine": "One per line",
+  "keyValuePerLine": "One “key: value” per line",
+  "notJson": "Not valid JSON",
+  "notifications": "Notifications",
+  "notificationsLede": "Questions and approvals, and the end of the tasks you give from here, while the app is in the background.",
+  "modules": "Modules",
+  "modulesLede": "What the agent can use, and whether it answers.",
+  "configuration": "Configuration",
+  "configurationLede": "The agent's config file, one section at a time. Changes apply after a restart.",
+  "moduleOff": "off",
+  "moduleOk": "answering",
+  "moduleError": "not answering",
+  "moduleUnknown": "unknown",
+  "save": "Save",
+  "saved": "Saved. It applies after a restart.",
+  "restartNeeded": "Saved changes apply after a restart of {name}.",
+  "@restartNeeded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "restart": "Restart",
+  "restarting": "Restarting…",
+  "run": "Run",
+  "actionResult": "Result",
+  "close": "Close",
+  "coreSection": "core"
 }

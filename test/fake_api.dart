@@ -29,6 +29,14 @@ class FakeAgent {
   final List<int> cancelled = [];
   final List<RecentFile> files = [];
   final Map<String, List<WorkspaceFile>> folders = {};
+  final Map<String, Object?> saved = {};
+  final List<(String, String, Object?)> actions = [];
+  int restarts = 0;
+  Map<String, dynamic> config = {
+    'identity': {'name': 'Anubi', 'owner': 'BadStorm'},
+    'mail': {'host': 'imap.example.com', 'user': 'developer@badstorm.xyz', 'password': '***', 'ignore_senders': ['noreply@example.com']},
+    'runs': {'max_parallel': 1},
+  };
   final List<int> revoked = [];
   final events = StreamController<ServerEvent>.broadcast();
   int _tokens = 0;
@@ -124,6 +132,99 @@ class FakeApi implements AgentApi {
 
   @override
   Future<List<NamedItem>> skills() async => const [NamedItem('email-reply', 'How to answer emails')];
+
+  @override
+  Future<List<ModuleInfo>> modules() async => [
+        ModuleInfo.fromJson({
+          'name': 'imap',
+          'description': 'Reads the mailbox',
+          'loaded': true,
+          'health': {'state': 'ok'},
+          'configSection': 'mail',
+          'actions': [
+            {'name': 'check', 'title': 'Check the mailbox'},
+          ],
+        }),
+        ModuleInfo.fromJson({
+          'name': 'chat',
+          'description': 'Talks with the owner',
+          'loaded': true,
+          'health': {'state': 'error', 'message': 'no channel'},
+          'actions': [
+            {
+              'name': 'test',
+              'title': 'Send a test message',
+              'input': {'type': 'object', 'properties': {'text': {'type': 'string', 'title': 'Text'}}},
+            },
+          ],
+        }),
+      ];
+
+  @override
+  Future<Object?> runAction(String module, String action, {Object? input}) async {
+    agent.actions.add((module, action, input));
+    return {'ok': true, 'messages': 12};
+  }
+
+  @override
+  Future<List<ConfigSection>> configSchema() async => [
+        ConfigSection.fromJson({
+          'section': 'identity',
+          'title': 'Identity',
+          'schema': {
+            'type': 'object',
+            'properties': {
+              'name': {'type': 'string', 'title': "The agent's name", 'default': 'Famulus'},
+              'owner': {'type': 'string', 'title': "The owner's name"},
+            },
+          },
+        }),
+        ConfigSection.fromJson({
+          'section': 'mail',
+          'title': 'Email',
+          'module': 'imap',
+          'description': 'The mailbox the agent reads.',
+          'schema': {
+            'type': 'object',
+            'properties': {
+              'host': {'type': 'string', 'title': 'IMAP host'},
+              'user': {'type': 'string', 'title': 'User'},
+              'password': {'type': 'string', 'title': 'Password', 'writeOnly': true},
+              'tls': {'type': 'boolean', 'title': 'TLS', 'default': true},
+              'port': {'type': 'integer', 'title': 'Port', 'default': 993},
+              'folder': {'type': 'string', 'title': 'Folder', 'enum': ['INBOX', 'Archive']},
+              'ignore_senders': {'type': 'array', 'title': 'Senders to ignore', 'items': {'type': 'string'}},
+            },
+          },
+        }),
+        ConfigSection.fromJson({
+          'section': 'runs',
+          'title': 'Runs',
+          'schema': {
+            'type': 'object',
+            'properties': {
+              'max_parallel': {'type': 'integer', 'title': 'Runs at once', 'default': 1},
+              'cloud': {
+                'type': 'object',
+                'title': 'Cloud consult',
+                'properties': {'model_id': {'type': 'string', 'title': 'Model id'}},
+              },
+            },
+          },
+        }),
+      ];
+
+  @override
+  Future<Map<String, dynamic>> config() async => agent.config;
+
+  @override
+  Future<void> saveSection(String section, Object? value) async {
+    agent.saved[section] = value;
+    agent.config[section] = value;
+  }
+
+  @override
+  Future<void> restart() async => agent.restarts++;
 
   @override
   Future<void> revokeToken(int id) async => agent.revoked.add(id);

@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
 import '../brand/theme.dart';
-import '../state/app_state.dart';
 import '../state/agent.dart';
 import '../version.dart';
 import 'add_famulus.dart';
+import 'agent_settings.dart';
 import 'common.dart';
 import 'shell.dart';
 
@@ -38,16 +38,38 @@ class SettingsPage extends StatelessWidget {
               label: l.language,
               value: s.language,
               options: {'system': l.languageSystem, 'it': 'Italiano', 'en': 'English'},
-              onChanged: (v) => app.setSettings(AppSettings(language: v, theme: s.theme)),
+              onChanged: (v) => app.setSettings(s.copyWith(language: v)),
             ),
             _Select(
               key: const Key('theme'),
               label: l.theme,
               value: s.theme,
               options: {'system': l.themeSystem, 'dark': l.themeDark, 'light': l.themeLight},
-              onChanged: (v) => app.setSettings(AppSettings(language: s.language, theme: v)),
+              onChanged: (v) => app.setSettings(s.copyWith(theme: v)),
             ),
           ],
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: 504,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.notifications, style: Theme.of(context).textTheme.titleSmall),
+                    Text(l.notificationsLede, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              Switch(
+                key: const Key('notifications'),
+                value: s.notifications,
+                onChanged: (v) => app.setSettings(s.copyWith(notifications: v)),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 28),
         SectionLabel(l.connectedFamuli, trailing: LinkButton(l.addFamulus, onPressed: () => showAddFamulus(context))),
@@ -78,6 +100,16 @@ class SettingsPage extends StatelessWidget {
               ],
             ),
           ),
+        const SizedBox(height: 32),
+        Row(
+          children: [
+            AgentInitial(name: session.agent.name, current: true, size: 26),
+            const SizedBox(width: 10),
+            Text(session.agent.name, style: Theme.of(context).textTheme.titleLarge),
+          ],
+        ),
+        const SizedBox(height: 14),
+        AgentSettings(key: ValueKey('agent-settings:${session.agent.id}'), session: session),
         const SizedBox(height: 28),
         SectionLabel(l.about),
         Text(l.aboutLede(appVersion), style: TextStyle(fontSize: 13, color: t.muted)),
