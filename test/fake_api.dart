@@ -1,0 +1,135 @@
+import 'dart:async';
+
+import 'package:famulus_app/api/client.dart';
+import 'package:famulus_app/api/models.dart';
+import 'package:famulus_app/api/sse.dart';
+
+/// An agent held in memory: its status, runs and requests, and what the app sent it.
+class FakeAgent {
+  FakeAgent({
+    required this.id,
+    required this.name,
+    this.owner = 'BadStorm',
+    this.password = 'correct horse battery',
+    List<Run>? runs,
+    List<OwnerRequest>? requests,
+  })  : runs = runs ?? [],
+        requests = requests ?? [];
+
+  final String id;
+  final String name;
+  final String owner;
+  final String password;
+  final List<Run> runs;
+  final List<OwnerRequest> requests;
+  final List<(int, List<OwnerAnswer>?)> answers = [];
+  final List<String> tasks = [];
+  final List<int> revoked = [];
+  final events = StreamController<ServerEvent>.broadcast();
+  int _tokens = 0;
+
+  AgentStatus get status => AgentStatus(
+        version: '0.3.0',
+        instanceId: id,
+        name: name,
+        owner: owner,
+        model: 'qwen4-35b',
+        modules: const [ModuleHealth(name: 'email_assistant', state: 'ok'), ModuleHealth(name: 'chat', state: 'ok')],
+        openRequests: requests.where((r) => r.open).length,
+      );
+}
+
+class FakeConnector implements AgentConnector {
+  FakeConnector(List<FakeAgent> agents) : agents = {for (final a in agents) 'http://${a.name.toLowerCase()}.test': a};
+
+  final Map<String, FakeAgent> agents;
+
+  @override
+  Future<TokenGrant> requestToken(String baseUrl, String password, String device) async {
+    final agent = agents[normalizeBaseUrl(baseUrl)];
+    if (agent == null) throw const ApiException(null, 'connection refused');
+    if (password != agent.password) throw const ApiException(401, 'wrong password');
+    agent._tokens++;
+    return TokenGrant(agent._tokens, 'fam_${agent.name}_${agent._tokens}');
+  }
+
+  @override
+  AgentApi open(String baseUrl, String token) => FakeApi(agents[normalizeBaseUrl(baseUrl)]!);
+}
+
+class FakeApi implements AgentApi {
+  FakeApi(this.agent);
+
+  final FakeAgent agent;
+
+  @override
+  Future<AgentStatus> status() async => agent.status;
+
+  @override
+  Future<List<Run>> runs({int limit = 50}) async => agent.runs.take(limit).toList();
+
+  @override
+  Future<Run> run(int id) async => agent.runs.firstWhere((r) => r.id == id);
+
+  @override
+  Future<List<RunEvent>> runEvents(int id) async => const [];
+
+  @override
+  Future<List<OwnerRequest>> requests({String status = 'open'}) async => agent.requests.where((r) => r.status == status).toList();
+
+  @override
+  Future<void> answer(int requestId, List<OwnerAnswer>? answers) async {
+    agent.answers.add((requestId, answers));
+    agent.requests.removeWhere((r) => r.id == requestId);
+  }
+
+  @override
+  Future<int> startRun(String prompt, {String workspace = 'app:tasks'}) async {
+    agent.tasks.add(prompt);
+    final id = agent.runs.length + 100;
+    agent.runs.insert(0, makeRun(id, prompt, status: RunStatus.queued, origin: 'api'));
+    return id;
+  }
+
+  @override
+  Future<List<NamedItem>> workspaces() async => const [NamedItem('badstorm-developer', 'email:developer@badstorm.xyz')];
+
+  @override
+  Future<List<NamedItem>> skills() async => const [NamedItem('email-reply', 'How to answer emails')];
+
+  @override
+  Future<void> revokeToken(int id) async => agent.revoked.add(id);
+
+  @override
+  Stream<ServerEvent> events() => agent.events.stream;
+
+  @override
+  void close() {}
+}
+
+Run makeRun(int id, String title, {RunStatus status = RunStatus.done, String origin = 'email_assistant', String answer = ''}) => Run(
+      id: id,
+      status: status,
+      origin: origin,
+      title: title,
+      prompt: title,
+      answer: answer,
+      workspaceName: 'chat',
+      createdAt: DateTime.now(),
+    );
+
+OwnerRequest approval(int id, int runId, String action, {String detail = ''}) => OwnerRequest(
+      id: id,
+      approval: true,
+      status: 'open',
+      message: 'Approval needed: $action',
+      questions: [
+        OwnerQuestion(id: 'decision', question: action, detail: detail, options: const [
+          QuestionOption(value: 'approve', label: 'Approve'),
+          QuestionOption(value: 'reject', label: 'Reject'),
+        ]),
+      ],
+      runId: runId,
+      origin: 'email_assistant',
+      createdAt: DateTime.now(),
+    );
