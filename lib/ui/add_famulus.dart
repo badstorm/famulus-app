@@ -83,14 +83,14 @@ class _AddFamulusDialogState extends State<AddFamulusDialog> {
               onSubmitted: (_) => add(),
               decoration: InputDecoration(labelText: l.password),
             ),
-            if (error != null)
-              Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(fontWeight: FontWeight.w600))),
+            if (busy) const Padding(padding: EdgeInsets.only(top: 12), child: LoadingNote()),
+            if (error != null && !busy) ErrorNote(error!),
           ],
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
-        FilledButton(onPressed: busy ? null : add, child: Text(l.add)),
+        FilledButton(onPressed: busy ? null : add, child: Text(busy ? l.adding : l.add)),
       ],
     );
   }

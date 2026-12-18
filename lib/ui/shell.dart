@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
+import '../brand/logo.dart';
 import '../brand/theme.dart';
 import '../state/app_state.dart';
 import '../state/agent.dart';
@@ -66,27 +67,30 @@ class TopBar extends StatelessWidget {
     final l = context.l;
     final elsewhere = app.pendingElsewhere;
     return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      height: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(color: t.panel, border: Border(bottom: BorderSide(color: t.line))),
       child: Row(
         children: [
-          const Text('famulus', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.3, fontSize: 15)),
-          const SizedBox(width: 14),
+          // The mark keeps a quarter of its height clear on every side.
+          const BrandMark(height: 24),
+          const SizedBox(width: 16),
           AgentMenu(app: app, session: session),
           if (elsewhere > 0) ...[
             const SizedBox(width: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(border: Border.all(color: t.line), borderRadius: BorderRadius.circular(999)),
-              child: Text(l.toDecideElsewhere(elsewhere), style: const TextStyle(fontSize: 12)),
+              child: Text(l.toDecideElsewhere(elsewhere), style: Theme.of(context).textTheme.bodySmall),
             ),
           ],
           const Spacer(),
           SizedBox(
             width: 360,
+            height: 34,
             child: TextField(
               decoration: InputDecoration(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 prefixIcon: Icon(Icons.search, size: 18, color: t.muted),
                 prefixIconConstraints: const BoxConstraints(minWidth: 34),
                 hintText: l.searchIn(session.agent.name),
@@ -283,14 +287,14 @@ class Welcome extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 440),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Text('famulus', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5, fontSize: 28)),
-            const SizedBox(height: 18),
-            Text(l.welcomeTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text(l.welcomeLede, style: TextStyle(color: context.tokens.muted)),
-            const SizedBox(height: 20),
+            const BrandLockup(width: 220, stacked: true),
+            const SizedBox(height: 36),
+            Text(l.welcomeTitle, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            Text(l.welcomeLede, textAlign: TextAlign.center, style: TextStyle(color: context.tokens.muted)),
+            const SizedBox(height: 24),
             FilledButton(onPressed: () => showAddFamulus(context), child: Text(l.addFamulus)),
           ],
         ),

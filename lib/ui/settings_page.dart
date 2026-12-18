@@ -5,6 +5,7 @@ import '../app.dart';
 import '../brand/theme.dart';
 import '../state/app_state.dart';
 import '../state/agent.dart';
+import '../version.dart';
 import 'add_famulus.dart';
 import 'common.dart';
 import 'shell.dart';
@@ -77,6 +78,16 @@ class SettingsPage extends StatelessWidget {
               ],
             ),
           ),
+        const SizedBox(height: 28),
+        SectionLabel(l.about),
+        Text(l.aboutLede(appVersion), style: TextStyle(fontSize: 13, color: t.muted)),
+        const SizedBox(height: 6),
+        for (final d in app.sessions)
+          if (d.status != null)
+            Text(
+              [l.agentVersion(d.agent.name, d.status!.version), ?d.status!.model].join(' · '),
+              style: context.mono,
+            ),
       ],
     );
   }
@@ -102,6 +113,7 @@ class _Select extends StatelessWidget {
           DropdownButtonFormField<String>(
             initialValue: value,
             isExpanded: true,
+            style: Theme.of(context).textTheme.bodyMedium,
             items: [for (final e in options.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
             onChanged: (v) => v == null ? null : onChanged(v),
           ),

@@ -46,7 +46,7 @@ class HomePage extends StatelessWidget {
             ),
           const SizedBox(height: 22),
           SectionLabel(l.recentRuns, trailing: LinkButton(l.seeAll, onPressed: () => app.go(AppPage.activity))),
-          if (recent.isEmpty) EmptyNote(l.noRuns),
+          if (recent.isEmpty) session.connection == Connection.connecting ? const LoadingNote() : EmptyNote(l.noRuns),
           for (final run in recent) RunRow(run: run, onTap: () => app.openRun(run.id)),
         ],
       ),
@@ -106,7 +106,7 @@ class _HeaderState extends State<_Header> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(s.agent.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                  Text(s.agent.name, style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 4),
                   Text.rich(stateLine(l, s), style: TextStyle(fontSize: 13, color: t.muted)),
                 ],

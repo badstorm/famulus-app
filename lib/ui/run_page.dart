@@ -69,7 +69,8 @@ class _RunPageState extends State<RunPage> {
           children: [
             Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: app.back, icon: const Icon(Icons.arrow_back, size: 16), label: Text(l.back))),
             const SizedBox(height: 6),
-            if (error != null) EmptyNote(error!),
+            if (error != null) ErrorNote(error!, onRetry: load),
+            if (r == null && error == null) const LoadingNote(),
             if (r != null) ...[
               Text('${l.runTitle(r.id)} · ${originLabel(r.origin)} · ${timeLabel(context, r.createdAt)}'.toUpperCase(), style: context.label),
               const SizedBox(height: 4),
@@ -77,7 +78,7 @@ class _RunPageState extends State<RunPage> {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Expanded(child: Text(r.headline, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+                  Expanded(child: Text(r.headline, style: Theme.of(context).textTheme.headlineSmall)),
                   const SizedBox(width: 14),
                   Text(statusWord(l, r.status), style: const TextStyle(fontWeight: FontWeight.w600)),
                 ],
@@ -98,7 +99,7 @@ class _RunPageState extends State<RunPage> {
               for (final q in open)
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
-                  child: DecisionCard(key: ValueKey(q.id), session: widget.session, request: q, onOpenRun: () {}),
+                  child: DecisionCard(key: ValueKey(q.id), session: widget.session, request: q),
                 ),
             ],
           ],
