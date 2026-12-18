@@ -189,5 +189,7 @@
   "windowRestore": "Ripristina",
   "windowClose": "Chiudi"
 ,
-  "notificationsSeeAll": "Vedi tutte le notifiche"
+  "notificationsSeeAll": "Vedi tutte le notifiche",
+  "trayShow": "Mostra Famulus",
+  "trayQuit": "Esci"
 }
