@@ -66,6 +66,8 @@ class AgentSession extends ChangeNotifier {
   AgentStatus? status;
   List<Run> runs = const [];
   List<OwnerRequest> requests = const [];
+  List<AppNotification> notifications = const [];
+  int unread = 0;
   String? error;
 
   /// The agent's name and owner changed on the agent (the identity section): the app saves them.
@@ -103,11 +105,19 @@ class AgentSession extends ChangeNotifier {
   Future<void> refresh() async {
     try {
       // As many runs as are shown, so a refresh does not drop the older pages.
-      final results = await Future.wait([api.status(), api.runs(limit: max(50, min(runs.length, 500))), api.requests()]);
+      final results = await Future.wait([
+        api.status(),
+        api.runs(limit: max(50, min(runs.length, 500))),
+        api.requests(),
+        api.notifications(),
+      ]);
       if (_disposed) return;
       status = results[0] as AgentStatus;
       runs = results[1] as List<Run>;
       requests = results[2] as List<OwnerRequest>;
+      final feed = results[3] as NotificationFeed;
+      notifications = feed.items;
+      unread = feed.unread;
       connection = Connection.online;
       error = null;
       _failures = 0;
@@ -132,6 +142,14 @@ class AgentSession extends ChangeNotifier {
         _failures = 0;
         final data = event.json ?? const <String, dynamic>{};
         onEvent?.call(this, event.name, data);
+        if (event.name == 'notification' && data['notification'] is Map) {
+          final n = AppNotification.fromJson(Map<String, dynamic>.from(data['notification'] as Map));
+          final known = notifications.any((x) => x.id == n.id);
+          notifications = [n, ...notifications.where((x) => x.id != n.id)];
+          if (!known && n.unread) unread++;
+          notifyListeners();
+          return;
+        }
         final runId = (data['runId'] as num?)?.toInt();
         if (event.name == 'run.text' && runId != null) {
           live(runId)._add('${data['delta'] ?? ''}');
@@ -171,6 +189,22 @@ class AgentSession extends ChangeNotifier {
     requests = [for (final r in requests) if (r.id != request.id) r];
     notifyListeners();
     await refresh();
+  }
+
+  Future<void> markRead(AppNotification notification) async {
+    if (!notification.unread) return;
+    final updated = await api.readNotification(notification.id);
+    notifications = [for (final n in notifications) n.id == updated.id ? updated : n];
+    unread = max(0, unread - 1);
+    notifyListeners();
+  }
+
+  Future<void> markAllRead() async {
+    await api.readAllNotifications();
+    final now = DateTime.now();
+    notifications = [for (final n in notifications) n.unread ? n.copyWith(readAt: now) : n];
+    unread = 0;
+    notifyListeners();
   }
 
   /// What a run does now; empty until its live events come.

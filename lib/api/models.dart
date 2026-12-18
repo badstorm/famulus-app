@@ -255,6 +255,57 @@ class OwnerRequest {
   bool get open => status == 'open';
 }
 
+/// An update for the owner, from a module or the agent's notify_owner tool (`GET /notifications`).
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.text,
+    required this.source,
+    required this.createdAt,
+    this.runId,
+    this.readAt,
+  });
+
+  factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
+        id: (j['id'] as num).toInt(),
+        text: _str(j['text']),
+        source: _str(j['source']),
+        runId: (j['runId'] as num?)?.toInt(),
+        createdAt: _date(j['createdAt']) ?? DateTime.now(),
+        readAt: _date(j['readAt']),
+      );
+
+  final int id;
+  final String text;
+
+  /// A module's name, or "agent" for the agent's tool.
+  final String source;
+
+  /// The run it comes from, when there is one.
+  final int? runId;
+  final DateTime createdAt;
+  final DateTime? readAt;
+
+  bool get unread => readAt == null;
+
+  AppNotification copyWith({DateTime? readAt}) => AppNotification(
+        id: id,
+        text: text,
+        source: source,
+        runId: runId,
+        createdAt: createdAt,
+        readAt: readAt ?? this.readAt,
+      );
+}
+
+/// The latest notifications and how many are unread on the agent.
+class NotificationFeed {
+  const NotificationFeed(this.items, this.unread);
+
+  final List<AppNotification> items;
+  final int unread;
+}
+
 /// An answer to one question: the chosen option values and free text.
 class OwnerAnswer {
   const OwnerAnswer({required this.id, this.values = const [], this.text});

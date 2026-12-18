@@ -172,6 +172,48 @@ void main() {
       });
     });
 
+    test('notifications: listed with the unread count, read one and all; an older agent gives none', () async {
+      final a = api((req) {
+        if (req.url.path.endsWith('/notifications')) {
+          return {
+            'notifications': [
+              {'id': 2, 'text': 'Downloading 1/2', 'source': 'downloader', 'runId': null, 'createdAt': '2026-12-18T13:20:00.000Z', 'readAt': null},
+              {'id': 1, 'text': 'Order 42 imported', 'source': 'agent', 'runId': 5, 'createdAt': '2026-12-18T13:10:00.000Z', 'readAt': '2026-12-18T13:15:00.000Z'},
+            ],
+            'unread': 1,
+          };
+        }
+        if (req.url.path.endsWith('/notifications/2/read')) {
+          return {
+            'notification': {'id': 2, 'text': 'Downloading 1/2', 'source': 'downloader', 'createdAt': '2026-12-18T13:20:00.000Z', 'readAt': '2026-12-18T13:30:00.000Z'},
+          };
+        }
+        return {'read': 1};
+      });
+      final feed = await a.notifications();
+      expect(sent.single.url.queryParameters['limit'], '50');
+      expect(feed.unread, 1);
+      expect(feed.items.map((n) => n.text), ['Downloading 1/2', 'Order 42 imported']);
+      expect(feed.items.first.unread, isTrue);
+      expect(feed.items.last.runId, 5);
+      expect(feed.items.last.unread, isFalse);
+      final read = await a.readNotification(2);
+      expect(read.unread, isFalse);
+      expect(sent.last.url.path, '/api/v1/notifications/2/read');
+      await a.readAllNotifications();
+      expect(sent.last.url.path, '/api/v1/notifications/read-all');
+
+      var calls = 0;
+      final older = HttpAgentApi('http://agent.test', 'fam_x', client: MockClient((req) async {
+        calls++;
+        return http.Response(jsonEncode({'error': 'route not found'}), 404);
+      }));
+      final none = await older.notifications();
+      expect([none.items, none.unread], <Object?>[[], 0]);
+      expect((await older.notifications()).items, isEmpty);
+      expect(calls, 1, reason: 'an older agent is asked only once');
+    });
+
     test("an error carries the agent's message and status", () async {
       final a = api((_) => {'error': 'a valid device token is needed'}, code: 401);
       await expectLater(a.status(), throwsA(isA<ApiException>().having((e) => e.status, 'status', 401)));

@@ -36,6 +36,7 @@
   "navWorkspaces": "Workspaces",
   "navSkills": "Skills",
   "navSettings": "Settings",
+  "navNotifications": "Notifications",
   "assistantOf": "assistant of {owner}",
   "@assistantOf": {
     "placeholders": {
@@ -284,7 +285,8 @@
   "keyValuePerLine": "One “key: value” per line",
   "notJson": "Not valid JSON",
   "notifications": "Notifications",
-  "notificationsLede": "Questions and approvals, and the end of the tasks you give from here, while the app is in the background.",
+  "notificationsPageLede": "Updates from the agent and its modules.",
+  "notificationsLede": "Questions, approvals, updates from the agent and its modules, and the end of the tasks you give from here, while the app is in the background.",
   "modules": "Modules",
   "modulesLede": "What the agent can use, and whether it answers.",
   "configuration": "Configuration",
@@ -308,5 +310,8 @@
   "run": "Run",
   "actionResult": "Result",
   "close": "Close",
-  "coreSection": "core"
+  "coreSection": "core",
+  "noNotifications": "No notifications yet.",
+  "markAllRead": "Mark all read",
+  "sourceAgent": "Agent"
 }

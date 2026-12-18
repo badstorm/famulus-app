@@ -12,6 +12,7 @@
   "navWorkspaces": "Workspace",
   "navSkills": "Skill",
   "navSettings": "Impostazioni",
+  "navNotifications": "Notifiche",
   "assistantOf": "assistente di {owner}",
   "stateConnecting": "collegamento in corso",
   "stateOnline": "attivo",
@@ -114,7 +115,8 @@
   "keyValuePerLine": "Una coppia «chiave: valore» per riga",
   "notJson": "Non è JSON valido",
   "notifications": "Notifiche",
-  "notificationsLede": "Domande e approvazioni, e la fine dei compiti dati da qui, mentre l'app è in secondo piano.",
+  "notificationsPageLede": "Aggiornamenti dall'agente e dai suoi moduli.",
+  "notificationsLede": "Domande, approvazioni, aggiornamenti dell'agente e dei suoi moduli, e la fine dei compiti dati da qui, mentre l'app è in secondo piano.",
   "modules": "Moduli",
   "modulesLede": "Cosa può usare l'agente, e se risponde.",
   "configuration": "Configurazione",
@@ -131,5 +133,8 @@
   "run": "Esegui",
   "actionResult": "Risultato",
   "close": "Chiudi",
-  "coreSection": "core"
+  "coreSection": "core",
+  "noNotifications": "Nessuna notifica.",
+  "markAllRead": "Segna tutte come lette",
+  "sourceAgent": "Agente"
 }
