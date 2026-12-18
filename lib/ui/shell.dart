@@ -139,7 +139,7 @@ class _TopBarState extends State<TopBar> {
             children: [
               MenuAnchor(
                 controller: notificationsMenu,
-                alignmentOffset: const Offset(-340, 6),
+                alignmentOffset: const Offset(-380, 6),
                 style: MenuStyle(
                   backgroundColor: WidgetStatePropertyAll(t.panel),
                   surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),

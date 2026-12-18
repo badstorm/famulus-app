@@ -56,13 +56,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
 }
 
 class _NotificationRow extends StatelessWidget {
-  const _NotificationRow({required this.session, required this.notification, this.onClose});
+  const _NotificationRow({required this.session, required this.notification});
 
   final AgentSession session;
   final AppNotification notification;
-
-  /// Called after the notification is marked read, e.g. to close the menu.
-  final VoidCallback? onClose;
 
   String _source(AppLocalizations l) =>
       notification.source == 'agent' ? l.sourceAgent : originLabel(notification.source);
@@ -83,7 +80,6 @@ class _NotificationRow extends StatelessWidget {
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$exc')));
           }
           if (!context.mounted) return;
-          onClose?.call();
           if (n.runId != null) app.openRun(n.runId!);
         },
         child: Container(
@@ -133,7 +129,7 @@ class NotificationsMenu extends StatelessWidget {
     final l = context.l;
     final t = context.tokens;
     return SizedBox(
-      width: 380,
+      width: 420,
       child: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
@@ -167,11 +163,10 @@ class NotificationsMenu extends StatelessWidget {
                 Column(
                   children: [
                     for (final n in items)
-                      _NotificationRow(
-                        session: session,
-                        notification: n,
-                        onClose: onClose,
-                      ),
+                      NotificationMenuRow(notification: n, onTap: () {
+                        onClose();
+                        app.go(AppPage.notifications);
+                      }),
                   ],
                 ),
               Divider(height: 1, color: t.line),
@@ -191,6 +186,57 @@ class NotificationsMenu extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// One notification in the bell menu: source, date and unread dot on top, the message on two lines below.
+class NotificationMenuRow extends StatelessWidget {
+  const NotificationMenuRow({super.key, required this.notification, required this.onTap});
+
+  final AppNotification notification;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l = context.l;
+    final n = notification;
+    final source = n.source == 'agent' ? l.sourceAgent : originLabel(n.source);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.line))),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(source, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.mono.copyWith(fontSize: 11))),
+                  Text(timeLabel(context, n.createdAt), style: context.mono.copyWith(fontSize: 11)),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: n.unread ? t.leaf : Colors.transparent),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                n.text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, fontWeight: n.unread ? FontWeight.w600 : FontWeight.w400, height: 1.35),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
