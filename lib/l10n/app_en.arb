@@ -389,5 +389,8 @@
 ,
   "notificationsSeeAll": "See all notifications",
   "trayShow": "Show Famulus",
-  "trayQuit": "Quit"
+  "trayQuit": "Quit",
+  "sharedAs": "Shared: {name}",
+  "@sharedAs": {"placeholders": {"name": {"type": "String"}}},
+  "search": "Search"
 }

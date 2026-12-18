@@ -1,9 +1,9 @@
 // Writing to the agent: a new task on the home, a follow-up on a run. Text, files attached, Send.
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
+import '../app.dart';
 import '../brand/theme.dart';
 import 'common.dart';
 
@@ -37,13 +37,8 @@ class _ComposeBoxState extends State<ComposeBox> {
   int get _bytes => files.fold(0, (n, f) => n + f.bytes.length);
 
   Future<void> attach() async {
-    final picked = await openFiles();
-    if (picked.isEmpty) return;
-    final added = <Attachment>[];
-    for (final f in picked) {
-      added.add(Attachment(name: f.name, bytes: await f.readAsBytes(), mimeType: f.mimeType));
-    }
-    if (!mounted) return;
+    final added = await AppScope.of(context).files.pickAttachments();
+    if (added.isEmpty || !mounted) return;
     final total = _bytes + added.fold(0, (n, f) => n + f.bytes.length);
     if (total > maxAttachmentBytes) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l.tooHeavy(sizeLabel(maxAttachmentBytes)))));

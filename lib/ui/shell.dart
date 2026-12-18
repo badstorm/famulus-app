@@ -1,25 +1,26 @@
-// The window: the top bar with the agent menu, the sidebar of the agent in view, and its page.
-import 'dart:io';
-
+// The window: desktop shell with top bar and sidebar, or mobile shell with app bar and drawer; shared pages.
 import 'package:material_ui/material_ui.dart';
-import 'package:window_manager/window_manager.dart' as wm;
 
 import '../app.dart';
 import '../brand/logo.dart';
 import '../brand/theme.dart';
+import '../l10n/app_localizations.dart';
 import '../state/app_state.dart';
 import '../state/agent.dart';
+import 'about_page.dart';
 import 'activity_page.dart';
-import 'agent_pages.dart';
 import 'add_famulus.dart';
+import 'agent_pages.dart';
 import 'common.dart';
 import 'home_page.dart';
-import 'notifications_page.dart';
 import 'lists_page.dart';
-import 'run_page.dart';
-import 'about_page.dart';
 import 'modules_page.dart';
+import 'notifications_page.dart';
+import 'run_page.dart';
 import 'settings_page.dart';
+
+/// From this width the desktop shell (sidebar and full top bar) is used.
+const double desktopBreakpoint = 900;
 
 class Shell extends StatelessWidget {
   const Shell({super.key});
@@ -30,7 +31,53 @@ class Shell extends StatelessWidget {
     final session = app.current;
     if (!app.loaded) return const Scaffold(body: SizedBox.shrink());
     if (session == null) return const Scaffold(body: Welcome());
-    final shell = Scaffold(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final Widget shell = constraints.maxWidth >= desktopBreakpoint
+            ? DesktopShell(app: app, session: session)
+            : MobileShell(app: app, session: session);
+        return app.window.wrapShell(shell);
+      },
+    );
+  }
+}
+
+List<(AppPage, IconData, String)> navItems(AppLocalizations l) => [
+      (AppPage.home, Icons.home_outlined, l.navHome),
+      (AppPage.activity, Icons.timeline, l.navActivity),
+      (AppPage.files, Icons.description_outlined, l.navFiles),
+      (AppPage.workspaces, Icons.folder_outlined, l.navWorkspaces),
+      (AppPage.skills, Icons.menu_book_outlined, l.navSkills),
+      (AppPage.consultations, Icons.cloud_outlined, l.navConsultations),
+    ];
+
+Widget _page(AppState app, AgentSession session) => ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => switch (app.page) {
+        AppPage.home => HomePage(session: session),
+        AppPage.activity => ActivityPage(session: session),
+        AppPage.files => FilesPage(key: ValueKey('files:${session.agent.id}'), session: session),
+        AppPage.workspaces => WorkspacesPage(key: ValueKey('workspaces:${session.agent.id}'), session: session),
+        AppPage.skills => SkillsPage(session: session),
+        AppPage.settings => SettingsPage(session: session),
+        AppPage.modules => ModulesPage(session: session),
+        AppPage.about => AboutPage(session: session),
+        AppPage.notifications => NotificationsPage(session: session),
+        AppPage.logs => LogsPage(session: session),
+        AppPage.consultations => ConsultationsPage(session: session),
+        AppPage.run => RunPage(key: ValueKey('${session.agent.id}:${app.runId}'), session: session, runId: app.runId!),
+      },
+    );
+
+class DesktopShell extends StatelessWidget {
+  const DesktopShell({super.key, required this.app, required this.session});
+
+  final AppState app;
+  final AgentSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
       body: Column(
         children: [
           TopBar(app: app, session: session),
@@ -39,36 +86,200 @@ class Shell extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Sidebar(app: app, session: session),
-                Expanded(
-                  child: ListenableBuilder(
-                    listenable: session,
-                    builder: (context, _) => switch (app.page) {
-                      AppPage.home => HomePage(session: session),
-                      AppPage.activity => ActivityPage(session: session),
-                      AppPage.files => FilesPage(key: ValueKey('files:${session.agent.id}'), session: session),
-                      AppPage.workspaces => WorkspacesPage(key: ValueKey('workspaces:${session.agent.id}'), session: session),
-                      AppPage.skills => SkillsPage(session: session),
-                      AppPage.settings => SettingsPage(session: session),
-                      AppPage.modules => ModulesPage(session: session),
-                      AppPage.about => AboutPage(session: session),
-                      AppPage.notifications => NotificationsPage(session: session),
-                      AppPage.logs => LogsPage(session: session),
-                      AppPage.consultations => ConsultationsPage(session: session),
-                      AppPage.run => RunPage(key: ValueKey('${session.agent.id}:${app.runId}'), session: session, runId: app.runId!),
-                    },
-                  ),
-                ),
+                Expanded(child: _page(app, session)),
               ],
             ),
           ),
         ],
       ),
     );
-    return _customTitleBar ? wm.DragToResizeArea(child: shell) : shell;
   }
 }
 
-bool get _customTitleBar => Platform.isLinux || Platform.isWindows;
+class MobileShell extends StatelessWidget {
+  const MobileShell({super.key, required this.app, required this.session});
+
+  final AppState app;
+  final AgentSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l = context.l;
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: AppBar(
+        backgroundColor: t.panel,
+        foregroundColor: t.text,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 0,
+        leading: Builder(
+          builder: (context) => IconButton(
+            key: const Key('mobile-menu'),
+            tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+            icon: Icon(Icons.menu, size: 21, color: t.muted),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
+        title: AgentMenu(app: app, session: session),
+        actions: [
+          IconButton(
+            key: const Key('mobile-search'),
+            tooltip: l.search,
+            icon: Icon(Icons.search, size: 21, color: t.muted),
+            onPressed: () => _showSearch(context, app, session),
+          ),
+          NotificationsBell(app: app, session: session),
+          SettingsMenu(app: app),
+          const SizedBox(width: 4),
+        ],
+        bottom: PreferredSize(preferredSize: const Size.fromHeight(1), child: Container(height: 1, color: t.line)),
+      ),
+      drawer: _MobileDrawer(app: app, session: session),
+      body: _page(app, session),
+    );
+  }
+
+  Future<void> _showSearch(BuildContext context, AppState app, AgentSession session) async {
+    final query = await showDialog<String>(context: context, builder: (_) => _MobileSearchDialog(session: session));
+    if (query == null || query.trim().isEmpty) return;
+    app.search(query);
+  }
+}
+
+class _MobileDrawer extends StatelessWidget {
+  const _MobileDrawer({required this.app, required this.session});
+
+  final AppState app;
+  final AgentSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l = context.l;
+    final status = session.status;
+    return Drawer(
+      backgroundColor: t.panel,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+              child: Row(
+                children: [
+                  const BrandMark(height: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(session.agent.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                ],
+              ),
+            ),
+            Divider(color: t.line),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: [
+                  for (final (page, icon, label) in navItems(l))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                      child: Material(
+                        color: app.section == page ? t.selected : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            app.go(page);
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            child: Row(
+                              children: [
+                                Icon(icon, size: 20, color: app.section == page ? t.text : t.muted),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    label,
+                                    style: TextStyle(
+                                      color: app.section == page ? t.text : t.muted,
+                                      fontWeight: app.section == page ? FontWeight.w600 : FontWeight.w400,
+                                    ),
+                                  ),
+                                ),
+                                if (page == AppPage.home && session.pendingCount > 0) _Badge(count: session.pendingCount),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Divider(color: t.line),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(session.agent.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  if (session.agent.owner != null)
+                    Text(l.assistantOf(session.agent.owner!), style: TextStyle(fontSize: 12, color: t.muted)),
+                  if (status != null) Text([status.version, ?status.model].join(' · '), style: context.mono),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileSearchDialog extends StatefulWidget {
+  const _MobileSearchDialog({required this.session});
+
+  final AgentSession session;
+
+  @override
+  State<_MobileSearchDialog> createState() => _MobileSearchDialogState();
+}
+
+class _MobileSearchDialogState extends State<_MobileSearchDialog> {
+  final controller = TextEditingController();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    return AlertDialog(
+      title: Text(l.search),
+      content: SizedBox(
+        width: 360,
+        child: TextField(
+          controller: controller,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (v) => Navigator.of(context).pop(v),
+          decoration: InputDecoration(hintText: l.searchIn(widget.session.agent.name)),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+        FilledButton(onPressed: () => Navigator.of(context).pop(controller.text), child: Text(l.search)),
+      ],
+    );
+  }
+}
 
 class TopBar extends StatefulWidget {
   const TopBar({super.key, required this.app, required this.session});
@@ -82,7 +293,6 @@ class TopBar extends StatefulWidget {
 
 class _TopBarState extends State<TopBar> {
   final search = TextEditingController();
-  final notificationsMenu = MenuController();
 
   @override
   void didUpdateWidget(TopBar old) {
@@ -104,7 +314,9 @@ class _TopBarState extends State<TopBar> {
     final t = context.tokens;
     final l = context.l;
     final elsewhere = app.pendingElsewhere;
-    final custom = _customTitleBar;
+    final window = app.window;
+    final custom = window.customTitleBar;
+    final controls = window.topBarControls();
     final bar = Padding(
       padding: EdgeInsets.only(left: 16, right: custom ? 6 : 16),
       child: Row(
@@ -142,82 +354,11 @@ class _TopBarState extends State<TopBar> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              MenuAnchor(
-                controller: notificationsMenu,
-                alignmentOffset: const Offset(-380, 6),
-                style: MenuStyle(
-                  backgroundColor: WidgetStatePropertyAll(t.panel),
-                  surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
-                  elevation: WidgetStatePropertyAll(6),
-                  padding: WidgetStatePropertyAll(EdgeInsets.zero),
-                  shape: WidgetStatePropertyAll(
-                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: t.line)),
-                  ),
-                ),
-                menuChildren: [NotificationsMenu(session: session, onClose: notificationsMenu.close)],
-                builder: (context, controller, child) => IconButton(
-                  key: const Key('notifications-bell'),
-                  tooltip: l.navNotifications,
-                  onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-                  icon: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(Icons.notifications_none, size: 21, color: session.unread > 0 ? t.text : t.muted),
-                      if (session.unread > 0)
-                        Positioned(
-                          right: -6,
-                          top: -4,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
-                            child: Text(
-                              session.unread > 99 ? '99+' : '${session.unread}',
-                              style: TextStyle(color: t.bg, fontSize: 10, fontWeight: FontWeight.w700, height: 1.5),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              PopupMenuButton<String>(
-                key: const Key('settings-menu'),
-                tooltip: l.navSettings,
-                offset: const Offset(0, 40),
-                onSelected: (choice) => app.go(switch (choice) {
-                  'modules' => AppPage.modules,
-                  'about' => AppPage.about,
-                  'logs' => AppPage.logs,
-                  _ => AppPage.settings,
-                }),
-                itemBuilder: (context) => [
-                  PopupMenuItem<String>(
-                    value: 'general',
-                    child: Row(children: [Icon(Icons.tune, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsGeneral)]),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'modules',
-                    child: Row(children: [Icon(Icons.extension_outlined, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsModules)]),
-                  ),
-                  PopupMenuItem<String>(
-                    value: 'about',
-                    child: Row(children: [Icon(Icons.info_outline, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsAbout)]),
-                  ),
-                  const PopupMenuDivider(),
-                  PopupMenuItem<String>(
-                    value: 'logs',
-                    child: Row(children: [Icon(Icons.terminal, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.navLogs)]),
-                  ),
-                ],
-                icon: Icon(
-                  Icons.settings_outlined,
-                  size: 21,
-                  color: const {AppPage.settings, AppPage.modules, AppPage.about, AppPage.logs}.contains(app.section) ? t.text : t.muted,
-                ),
-              ),
-              if (custom) ...[
+              NotificationsBell(app: app, session: session),
+              SettingsMenu(app: app),
+              if (controls.isNotEmpty) ...[
                 const SizedBox(width: 4),
-                const _WindowControls(),
+                ...controls,
               ],
             ],
           ),
@@ -227,158 +368,112 @@ class _TopBarState extends State<TopBar> {
     return Container(
       height: 52,
       decoration: BoxDecoration(color: t.panel, border: Border(bottom: BorderSide(color: t.line))),
-      child: custom
-          ? Stack(
-              children: [
-                Positioned.fill(child: wm.DragToMoveArea(child: const SizedBox.expand())),
-                bar,
-              ],
-            )
-          : bar,
+      child: window.wrapTopBar(bar),
     );
   }
 }
 
-class _WindowControls extends StatefulWidget {
-  const _WindowControls();
+class NotificationsBell extends StatefulWidget {
+  const NotificationsBell({super.key, required this.app, required this.session});
+
+  final AppState app;
+  final AgentSession session;
 
   @override
-  State<_WindowControls> createState() => _WindowControlsState();
+  State<NotificationsBell> createState() => _NotificationsBellState();
 }
 
-class _WindowControlsState extends State<_WindowControls> {
-  wm.Window? _window;
-  wm.ListenerId? _listener;
-  bool _maximized = false;
-
-  @override
-  void initState() {
-    super.initState();
-    try {
-      final window = wm.WindowManager.instance.getCurrent();
-      _window = window;
-      if (window != null) {
-        _maximized = window.isMaximized;
-        _listener = window.addListener(_onWindowEvent);
-      }
-    } catch (_) {}
-  }
-
-  void _onWindowEvent(wm.WindowEvent event) {
-    if (event is wm.WindowMaximizedEvent || event is wm.WindowRestoredEvent) {
-      if (mounted) setState(() => _maximized = _window?.isMaximized ?? false);
-    }
-  }
-
-  @override
-  void dispose() {
-    final window = _window;
-    final listener = _listener;
-    if (window != null && listener != null) {
-      try {
-        window.removeListener(listener);
-      } catch (_) {}
-    }
-    super.dispose();
-  }
-
-  wm.Window? _target() {
-    try {
-      return _window ?? wm.WindowManager.instance.getCurrent();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  void _act(void Function(wm.Window window) action) {
-    final window = _target();
-    if (window == null) return;
-    try {
-      action(window);
-    } catch (_) {}
-  }
-
-  void _toggleMaximize() {
-    final window = _target();
-    if (window == null) return;
-    try {
-      if (window.isMaximized) {
-        window.unmaximize();
-      } else {
-        window.maximize();
-      }
-      if (mounted) setState(() => _maximized = window.isMaximized);
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _WindowButton(
-          key: const Key('window-minimize'),
-          tooltip: l.windowMinimize,
-          icon: Icons.remove,
-          onTap: () => _act((w) => w.minimize()),
-        ),
-        _WindowButton(
-          key: const Key('window-maximize'),
-          tooltip: _maximized ? l.windowRestore : l.windowMaximize,
-          icon: _maximized ? Icons.filter_none : Icons.crop_square,
-          iconSize: 15,
-          onTap: _toggleMaximize,
-        ),
-        _WindowButton(
-          key: const Key('window-close'),
-          tooltip: l.windowClose,
-          icon: Icons.close,
-          onTap: () => _act((w) => w.close()),
-        ),
-      ],
-    );
-  }
-}
-
-class _WindowButton extends StatefulWidget {
-  const _WindowButton({super.key, required this.tooltip, required this.icon, required this.onTap, this.iconSize = 16});
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onTap;
-  final double iconSize;
-
-  @override
-  State<_WindowButton> createState() => _WindowButtonState();
-}
-
-class _WindowButtonState extends State<_WindowButton> {
-  bool _hover = false;
+class _NotificationsBellState extends State<NotificationsBell> {
+  final menu = MenuController();
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Tooltip(
-      message: widget.tooltip,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 100),
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: _hover ? t.panel2 : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Icon(widget.icon, size: widget.iconSize, color: _hover ? t.text : t.muted),
-          ),
+    final l = context.l;
+    final session = widget.session;
+    return MenuAnchor(
+      controller: menu,
+      alignmentOffset: const Offset(-380, 6),
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(t.panel),
+        surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+        elevation: WidgetStatePropertyAll(6),
+        padding: WidgetStatePropertyAll(EdgeInsets.zero),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: t.line)),
         ),
+      ),
+      menuChildren: [NotificationsMenu(session: session, onClose: menu.close)],
+      builder: (context, controller, child) => IconButton(
+        key: const Key('notifications-bell'),
+        tooltip: l.navNotifications,
+        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+        icon: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(Icons.notifications_none, size: 21, color: session.unread > 0 ? t.text : t.muted),
+            if (session.unread > 0)
+              Positioned(
+                right: -6,
+                top: -4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(color: t.text, borderRadius: BorderRadius.circular(9)),
+                  child: Text(
+                    session.unread > 99 ? '99+' : '${session.unread}',
+                    style: TextStyle(color: t.bg, fontSize: 10, fontWeight: FontWeight.w700, height: 1.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SettingsMenu extends StatelessWidget {
+  const SettingsMenu({super.key, required this.app});
+
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l = context.l;
+    return PopupMenuButton<String>(
+      key: const Key('settings-menu'),
+      tooltip: l.navSettings,
+      offset: const Offset(0, 40),
+      onSelected: (choice) => app.go(switch (choice) {
+        'modules' => AppPage.modules,
+        'about' => AppPage.about,
+        'logs' => AppPage.logs,
+        _ => AppPage.settings,
+      }),
+      itemBuilder: (context) => [
+        PopupMenuItem<String>(
+          value: 'general',
+          child: Row(children: [Icon(Icons.tune, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsGeneral)]),
+        ),
+        PopupMenuItem<String>(
+          value: 'modules',
+          child: Row(children: [Icon(Icons.extension_outlined, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsModules)]),
+        ),
+        PopupMenuItem<String>(
+          value: 'about',
+          child: Row(children: [Icon(Icons.info_outline, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.settingsAbout)]),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: 'logs',
+          child: Row(children: [Icon(Icons.terminal, size: 18, color: t.muted), const SizedBox(width: 10), Text(l.navLogs)]),
+        ),
+      ],
+      icon: Icon(
+        Icons.settings_outlined,
+        size: 21,
+        color: const {AppPage.settings, AppPage.modules, AppPage.about, AppPage.logs}.contains(app.section) ? t.text : t.muted,
       ),
     );
   }
@@ -491,14 +586,6 @@ class Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final l = context.l;
-    final items = [
-      (AppPage.home, Icons.home_outlined, l.navHome),
-      (AppPage.activity, Icons.timeline, l.navActivity),
-      (AppPage.files, Icons.description_outlined, l.navFiles),
-      (AppPage.workspaces, Icons.folder_outlined, l.navWorkspaces),
-      (AppPage.skills, Icons.menu_book_outlined, l.navSkills),
-      (AppPage.consultations, Icons.cloud_outlined, l.navConsultations),
-    ];
     final status = session.status;
     return Container(
       width: 208,
@@ -507,7 +594,7 @@ class Sidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (page, icon, label) in items)
+          for (final (page, icon, label) in navItems(l))
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
               child: Material(
@@ -529,9 +616,7 @@ class Sidebar extends StatelessWidget {
                                 fontWeight: app.section == page ? FontWeight.w600 : FontWeight.w400,
                               )),
                         ),
-                        if (page == AppPage.home && session.pendingCount > 0)
-                          _Badge(count: session.pendingCount),
-                        if (page == AppPage.notifications && session.unread > 0) _Badge(count: session.unread),
+                        if (page == AppPage.home && session.pendingCount > 0) _Badge(count: session.pendingCount),
                       ],
                     ),
                   ),

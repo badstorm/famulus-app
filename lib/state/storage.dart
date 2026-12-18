@@ -3,7 +3,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
 abstract class AppStorage {
@@ -46,21 +45,6 @@ class FileStorage implements AppStorage {
     await tmp.writeAsString(const JsonEncoder.withIndent('  ').convert(value));
     await tmp.rename(file.path);
   }
-}
-
-class SecureSecrets implements SecretStore {
-  const SecureSecrets();
-
-  static const _store = FlutterSecureStorage();
-
-  @override
-  Future<String?> read(String key) => _store.read(key: key);
-
-  @override
-  Future<void> write(String key, String value) => _store.write(key: key, value: value);
-
-  @override
-  Future<void> delete(String key) => _store.delete(key: key);
 }
 
 class MemoryStorage implements AppStorage {

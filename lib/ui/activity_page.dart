@@ -62,7 +62,7 @@ class _ActivityPageState extends State<ActivityPage> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(children: [
-                  Text(l.searching(app.query), style: TextStyle(color: t.muted)),
+                  Expanded(child: Text(l.searching(app.query), style: TextStyle(color: t.muted))),
                   const SizedBox(width: 10),
                   LinkButton(l.clearSearch, onPressed: () => app.go(AppPage.activity)),
                 ]),

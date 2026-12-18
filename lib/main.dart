@@ -1,22 +1,22 @@
 import 'package:flutter/widgets.dart';
 
-import 'desktop.dart';
-import 'l10n/app_localizations.dart';
-
 import 'api/client.dart';
 import 'app.dart';
+import 'l10n/app_localizations.dart';
+import 'platform/platform.dart';
 import 'state/app_state.dart';
-import 'state/notifier.dart';
-import 'state/storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await DesktopLifecycle.startWindow();
+  final platform = await AppPlatform.current();
+  await platform.window.start();
   final state = AppState(
-    storage: await FileStorage.standard(),
-    secrets: const SecureSecrets(),
+    storage: platform.storage,
+    secrets: platform.secrets,
     connector: HttpConnector(),
-    notifier: SystemNotifier(),
+    notifier: platform.notifier,
+    files: platform.files,
+    window: platform.window,
   );
   // On a desktop the app is "resumed" while its window is in front.
   AppLifecycleListener(onStateChange: (s) => state.focused = s == AppLifecycleState.resumed);
@@ -24,5 +24,5 @@ Future<void> main() async {
   await state.load();
   final language = state.settings.locale?.languageCode ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode;
   final l = await AppLocalizations.delegate.load(Locale(language == 'it' ? 'it' : 'en'));
-  await DesktopLifecycle.startTray(appName: 'Famulus', showLabel: l.trayShow, quitLabel: l.trayQuit);
+  await platform.window.startTray(appName: 'Famulus', showLabel: l.trayShow, quitLabel: l.trayQuit);
 }

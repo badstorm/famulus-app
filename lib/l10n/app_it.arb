@@ -191,5 +191,8 @@
 ,
   "notificationsSeeAll": "Vedi tutte le notifiche",
   "trayShow": "Mostra Famulus",
-  "trayQuit": "Esci"
+  "trayQuit": "Esci",
+  "sharedAs": "Condiviso: {name}",
+  "@sharedAs": {"placeholders": {"name": {"type": "String"}}},
+  "search": "Cerca"
 }

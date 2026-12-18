@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../api/client.dart';
 import '../api/models.dart';
+import '../platform/file_service.dart';
+import '../platform/platform.dart';
+import '../platform/window_service.dart';
 import 'agent.dart';
 import 'notifier.dart';
 import 'storage.dart';
@@ -56,15 +59,26 @@ class AppSettings {
 }
 
 class AppState extends ChangeNotifier {
-  AppState({required this.storage, required this.secrets, required this.connector, String? deviceName, Notifier? notifier})
-      : deviceName = deviceName ?? _defaultDevice(),
-        notifier = notifier ?? SilentNotifier();
+  AppState({
+    required this.storage,
+    required this.secrets,
+    required this.connector,
+    String? deviceName,
+    Notifier? notifier,
+    FileService? files,
+    WindowService? window,
+  })  : deviceName = deviceName ?? _defaultDevice(),
+        notifier = notifier ?? SilentNotifier(),
+        files = files ?? currentFileService(),
+        window = window ?? currentWindowService();
 
   final AppStorage storage;
   final SecretStore secrets;
   final AgentConnector connector;
   final String deviceName;
   final Notifier notifier;
+  final FileService files;
+  final WindowService window;
 
   /// Whether the app is the window in front: then it shows what happens, and the system does not notify.
   bool focused = true;
